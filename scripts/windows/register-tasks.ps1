@@ -2,7 +2,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\register-tasks.ps1
 #
 # Adds two Windows scheduled tasks for the current user:
-#   "Nuqta Shahn - server": starts the app at logon (start-server.ps1).
+#   "Nuqta Shahn - server": starts the app at logon (start-server.ps1), and again
+#                           within 5 minutes if it ever stops.
 #   "Nuqta Shahn - backup": backs the database up daily at 23:00, and 5 minutes
 #                           after logon in case the laptop was off at 23:00
 #                           (a day already backed up is skipped).
@@ -19,13 +20,17 @@ Write-Host "App folder: $app"
 Write-Host "PHP:        $php"
 
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-    -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
 
 $server = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $app `
     -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$app\scripts\windows\start-server.ps1`" -Php `"$php`""
+
+# The second trigger fires every 5 minutes: it is ignored while the app is
+# running (IgnoreNew), and starts it again when it has stopped.
+$keepAlive = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
 Register-ScheduledTask -TaskName 'Nuqta Shahn - server' -Action $server -Principal $principal -Settings $settings `
-    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) -Force | Out-Null
+    -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $user), $keepAlive) -Force | Out-Null
 
 $atLogon = New-ScheduledTaskTrigger -AtLogOn -User $user
 $atLogon.Delay = 'PT5M'
