@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SaveShopMap;
 use App\Http\Requests\ShopMapRequest;
 use App\Models\Area;
+use App\Models\Customer;
 use App\Models\Device;
 use App\Models\PriceItem;
 use App\Models\Socket;
@@ -39,6 +40,9 @@ class SocketController extends Controller
             'dues' => DeviceDues::for($devices),
             'socketCount' => $map->usableCount(),
             'priceItems' => PriceItem::active()->ordered()->where('category', 'charging')->get(),
+            'priceGroups' => PriceItem::active()->ordered()->get()->groupBy('category'),
+            'walkIn' => Customer::walkIn(),
+            'workToken' => (string) Str::uuid(),
             'deviceToken' => (string) Str::uuid(),
             'pickUpToken' => (string) Str::uuid(),
         ]);

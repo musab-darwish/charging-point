@@ -1,9 +1,11 @@
 @php
+    $oldSocket = old('socket_id') ? \App\Models\Socket::with('strip')->find(old('socket_id')) : null;
     $oldCustomer = old('customer_id') ? \App\Models\Customer::find(old('customer_id')) : null;
     $oldState = [
         'customer' => $oldCustomer ? ['id' => $oldCustomer->id, 'name' => $oldCustomer->name, 'balance' => $oldCustomer->balance(), 'walkIn' => $oldCustomer->is_walk_in] : null,
         'newCustomer' => old('new_customer_name'),
         'items' => old('items', []),
+        'socket' => $oldSocket ? ['id' => $oldSocket->id, 'label' => $oldSocket->label()] : null,
     ];
 
     // Number the first nine items (across all kinds) for the 1-9 keys.
@@ -13,7 +15,7 @@
 {{-- A register in a dialog: full screen on a phone, a large window on a laptop.
      Customer and items on one side, the receipt on the other. --}}
 <dialog id="work-entry" data-work-entry aria-label="تسجيل شغل"
-    data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'one_time_name', 'one_time_phone', 'items', 'items.*', 'date']) ? 'true' : 'false' }}"
+    data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'one_time_name', 'one_time_phone', 'items', 'items.*', 'date', 'socket_id', 'device_note']) && old('date') ? 'true' : 'false' }}"
     class="m-0 h-dvh max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45 lg:m-auto lg:h-[min(100dvh-3rem,54rem)] lg:w-[min(100%-3rem,78rem)]">
     <form method="POST" action="{{ route('work.store') }}" data-submit-lock data-stay data-work-form data-old='{{ json_encode($oldState) }}'
         class="flex h-full flex-col overflow-hidden bg-sheet max-lg:animate-sheet-up lg:animate-drop lg:rounded-3xl lg:border lg:border-rule lg:bg-white lg:shadow-2xl lg:shadow-ink/25">
@@ -27,7 +29,7 @@
         <input type="hidden" name="new_customer_name" data-new-customer>
 
         <header class="flex items-center gap-4 border-b border-rule px-5 py-3.5">
-            <h2 class="text-lg font-extrabold">تسجيل شغل</h2>
+            <h2 class="text-lg font-extrabold">تسجيل شغل <span data-entry-socket-label class="text-credit"></span></h2>
             <p class="me-auto hidden items-center gap-1.5 text-xs text-ink-muted lg:flex">
                 اكتب الاسم <kbd class="rounded border border-rule-strong bg-sheet px-1.5 font-sans font-bold">Enter</kbd>
                 ثم الأصناف بالأرقام <kbd class="rounded border border-rule-strong bg-sheet px-1.5 font-sans font-bold tabular-nums">1–9</kbd>
@@ -41,6 +43,14 @@
             {{-- Customer and items --}}
             <div class="space-y-5 px-5 py-5 lg:overflow-y-auto">
                 @include('partials.customer-picker', ['pickerId' => 'entry', 'walkIn' => $walkIn])
+
+                {{-- Opened from an empty socket on the shop map (sent only then) --}}
+                <div data-entry-socket hidden>
+                    <input type="hidden" name="socket_id" data-entry-socket-id disabled>
+                    <label for="device_note" class="mb-1.5 block text-sm font-bold">وصف الجهاز <span class="font-medium text-ink-muted">(اختياري)</span></label>
+                    <input id="device_note" name="device_note" type="text" maxlength="60" autocomplete="off" disabled value="{{ old('device_note') }}" placeholder="مثل: سامسونج أسود"
+                        class="block h-12 w-full rounded-xl border border-rule-strong bg-white px-4 transition placeholder:text-ink-muted/60 hover:border-ink-muted focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15">
+                </div>
 
                 {{-- The walk-in customer, named for one visit: they leave something and pay when they collect it.
                      Shown (and sent) only while the walk-in is picked; see work-entry.js. --}}
@@ -100,7 +110,7 @@
 
                 @foreach (\App\Models\PriceItem::CATEGORIES as $category => $label)
                     @continue(! $priceGroups->has($category))
-                    <section aria-label="{{ $label }}">
+                    <section aria-label="{{ $label }}" data-item-category="{{ $category }}">
                         <h3 class="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink-muted">
                             <x-category-icon :category="$category" class="size-4" />
                             {{ $label }}

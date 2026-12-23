@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Customer;
 use App\Models\PriceItem;
+use App\Models\Socket;
 use App\Models\Transaction;
 use App\Support\Numbers;
 use Carbon\CarbonImmutable;
@@ -14,7 +15,8 @@ use Illuminate\Validation\Validator;
 
 /**
  * Today's work form: a customer (picked, or a new name), the items with
- * quantity and price, and whether they paid on the spot.
+ * quantity and price, and whether they paid on the spot. Opened from an empty
+ * socket on the shop map, it also says which one the first device is on.
  */
 class RecordWorkRequest extends FormRequest
 {
@@ -46,6 +48,8 @@ class RecordWorkRequest extends FormRequest
             'customer_id' => $this->input('customer_id') ?: null,
             'new_customer_name' => preg_replace('/\s+/u', ' ', trim((string) $this->input('new_customer_name'))) ?: null,
             'pay_now' => $this->boolean('pay_now'),
+            'socket_id' => $this->input('socket_id') ?: null,
+            'device_note' => preg_replace('/\s+/u', ' ', trim((string) $this->input('device_note'))) ?: null,
             'one_time' => $this->boolean('one_time'),
             'one_time_name' => preg_replace('/\s+/u', ' ', trim((string) $this->input('one_time_name'))) ?: null,
             'one_time_phone' => preg_replace('/\D/', '', (string) Numbers::normalize($this->input('one_time_phone'))) ?: null,
@@ -88,6 +92,8 @@ class RecordWorkRequest extends FormRequest
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'items.*.unit_price' => ['required', 'numeric', 'gt:0', 'max:9999.99', 'decimal:0,2'],
             'pay_now' => ['boolean'],
+            'socket_id' => ['nullable', 'integer', 'exists:sockets,id'],
+            'device_note' => ['nullable', 'string', 'max:60'],
             'form_token' => ['required', 'uuid'],
             'back_to_customer' => ['nullable', 'integer', 'exists:customers,id'],
         ];
@@ -105,6 +111,10 @@ class RecordWorkRequest extends FormRequest
                     return;
                 }
 
+                if ($this->input('socket_id')) {
+                    $this->checkSocket($validator);
+                }
+
                 if ($this->isOneTime()) {
                     if (! $this->customer()?->is_walk_in) {
                         $validator->errors()->add('customer_id', 'الزبون لمرة واحدة يُسجَّل من «الزبون العابر». اختره ثم علّم «لمرة واحدة».');
@@ -113,11 +123,30 @@ class RecordWorkRequest extends FormRequest
                     return;
                 }
 
-                if ($this->customer()?->is_walk_in && ! $this->boolean('pay_now')) {
+                if (! $this->input('socket_id') && $this->customer()?->is_walk_in && ! $this->boolean('pay_now')) {
                     $validator->errors()->add('customer_id', 'شغل الزبون العابر يُسجَّل مدفوعاً فوراً. اختر «تسجيل وواصل» أو اكتب اسمه.');
                 }
             },
         ];
+    }
+
+    /**
+     * A device on a socket needs an owner to call, something to charge, and
+     * a socket that isn't feeding another strip.
+     */
+    private function checkSocket(Validator $validator): void
+    {
+        if ($this->customer()?->is_walk_in && ! $this->isOneTime()) {
+            $validator->errors()->add('customer_id', 'الجهاز على الإبريز يحتاج اسم صاحبه. اختر زبوناً، أو علّم «لمرة واحدة» واكتب اسمه.');
+        }
+
+        if (PriceItem::whereIn('id', array_filter(array_column($this->input('items'), 'price_item_id')))->where('category', 'charging')->doesntExist()) {
+            $validator->errors()->add('items', 'أضف الجهاز الذي على الإبريز من أصناف الشحن.');
+        }
+
+        if (Socket::find($this->input('socket_id'))->isLink()) {
+            $validator->errors()->add('socket_id', 'هذا الإبريز موصول به مشترك آخر. اختر إبريزاً فارغاً.');
+        }
     }
 
     /**
@@ -138,6 +167,8 @@ class RecordWorkRequest extends FormRequest
             'items.*.unit_price.required' => 'اكتب سعر البند رقم :position.',
             'items.*.unit_price.gt' => 'سعر البند يجب أن يكون أكبر من صفر.',
             'items.*.unit_price.decimal' => 'يقبل السعر منزلتين عشريتين على الأكثر.',
+            'socket_id.exists' => 'هذا الإبريز لم يعد موجوداً في رسم المحل.',
+            'device_note.max' => 'وصف الجهاز طويل، اختصره إلى 60 حرفاً.',
             'date.before_or_equal' => 'لا يمكن تسجيل شغل في يوم لم يأتِ بعد.',
             'one_time_name.required' => 'اكتب اسم الزبون ليُعرف عند استلام غرضه.',
             'one_time_name.min' => 'اكتب اسم الزبون بالحروف.',
@@ -179,6 +210,14 @@ class RecordWorkRequest extends FormRequest
     public function customer(): ?Customer
     {
         return $this->input('customer_id') ? Customer::find($this->input('customer_id')) : null;
+    }
+
+    /**
+     * The socket the window was opened from, if any.
+     */
+    public function socket(): ?Socket
+    {
+        return $this->input('socket_id') ? Socket::with('strip')->find($this->input('socket_id')) : null;
     }
 
     /**

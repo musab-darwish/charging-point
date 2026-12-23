@@ -1,5 +1,5 @@
 @php
-    $reopen = $errors->hasAny(['customer_id', 'new_customer_name', 'price_item_id', 'unit_price', 'note', 'socket_id']);
+    $reopen = ! old('date') && $errors->hasAny(['customer_id', 'new_customer_name', 'price_item_id', 'unit_price', 'note', 'socket_id']);
     $oldCustomer = $reopen && old('customer_id') ? \App\Models\Customer::find(old('customer_id')) : null;
     $oldSocket = $reopen && old('socket_id') ? \App\Models\Socket::with('strip')->find(old('socket_id')) : null;
     $old = $reopen ? [
@@ -11,7 +11,8 @@
     $errorIcon = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg>';
 @endphp
 
-{{-- Leaving a device to charge (resources/js/behaviors/shop-map.js) --}}
+{{-- A device left while no socket is free (resources/js/behaviors/shop-map.js).
+     An empty socket opens the recording window instead (work-entry.js). --}}
 <dialog data-place-dialog aria-labelledby="place-title" class="m-auto w-[min(100%-2rem,30rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45">
     <form method="POST" action="{{ route('devices.store') }}" data-submit-lock data-stay data-place-form data-old="{{ json_encode($old) }}"
         class="max-h-[calc(100dvh-2rem)] animate-drop overflow-y-auto rounded-3xl border border-rule bg-white p-6 shadow-2xl shadow-ink/25 sm:p-7">
@@ -23,7 +24,7 @@
 
         <div class="flex items-center gap-3">
             <div class="min-w-0 flex-1">
-                <h2 id="place-title" class="text-xl font-extrabold">وضع جهاز</h2>
+                <h2 id="place-title" class="text-xl font-extrabold">جهاز ينتظر إبريزاً</h2>
                 <p data-place-where class="text-sm font-bold text-ink-muted"></p>
             </div>
             <button type="button" data-place-close aria-label="إغلاق" class="flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-paper">

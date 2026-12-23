@@ -49,11 +49,15 @@
                     <button type="button" data-place
                         class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-5 font-bold text-white transition duration-150 hover:bg-brand-deep active:scale-[.97] sm:flex-none">
                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                        وضع جهاز
+                        جهاز ينتظر
                     </button>
                 </div>
             @endif
         </header>
+
+        @if (old('date'))
+            @include('day.partials.errors')
+        @endif
 
         @if (! $socketCount)
             <div class="ledger-paper animate-rise rounded-2xl border border-rule py-14 ps-14 pe-6 text-center">
@@ -152,6 +156,7 @@
                 </form>
             </div>
 
+            @include('day.partials.entry-form', ['day' => now()->toImmutable()->startOfDay()])
             @include('sockets.partials.place-dialog')
             @include('sockets.partials.device-dialog')
         @endif

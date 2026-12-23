@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class AssignSockets
 {
     /**
-     * @param  list<array{transaction_id: int, socket_id: int}>  $placements
+     * @param  list<array{transaction_id: int, socket_id: int, note?: string|null}>  $placements
      * @return array{placed: list<string>, refused: list<string>} socket names; refused ones were taken meanwhile, or their device was already placed
      */
     public function handle(Customer $customer, array $placements, User $user): array
@@ -32,7 +32,7 @@ class AssignSockets
                 $socket = Socket::with('strip')->find($placement['socket_id']);
 
                 if ($socket) {
-                    $result[$this->place($customer, (int) $placement['transaction_id'], $socket, $user) ? 'placed' : 'refused'][] = $socket->label();
+                    $result[$this->place($customer, (int) $placement['transaction_id'], $socket, $placement['note'] ?? null, $user) ? 'placed' : 'refused'][] = $socket->label();
                 }
             }
 
@@ -40,7 +40,18 @@ class AssignSockets
         }, attempts: 3);
     }
 
-    private function place(Customer $customer, int $transactionId, Socket $socket, User $user): bool
+    /**
+     * Whether the socket can take this customer's device. Holds both until
+     * the surrounding database transaction ends.
+     */
+    public function isFree(Customer $customer, Socket $socket): bool
+    {
+        Customer::whereKey($customer->id)->lockForUpdate()->first();
+
+        return $socket->lockForDevice() && Device::where('socket_id', $socket->id)->lockForUpdate()->first() === null;
+    }
+
+    private function place(Customer $customer, int $transactionId, Socket $socket, ?string $note, User $user): bool
     {
         $work = Transaction::counted()->where('customer_id', $customer->id)->find($transactionId);
 
@@ -62,6 +73,7 @@ class AssignSockets
             'customer_id' => $customer->id,
             'transaction_id' => $work->id,
             'socket_id' => $socket->id,
+            'note' => $note,
             'placed_at' => $work->occurred_at,
             'user_id' => $user->id,
         ]);

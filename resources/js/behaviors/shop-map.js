@@ -1,10 +1,11 @@
 import { createCustomerPicker } from './customer-picker';
 import { amountProblem, clearFieldError, guardForm } from './forms';
 import { showOnMap, showWholeMaps } from './map-zoom';
+import { openEntryOnSocket } from './work-entry';
 import { matchesSearch } from './search-text';
 
 /**
- * The shop map. An empty socket opens the window to leave a device on it; a
+ * The shop map. An empty socket opens the recording window for a device on it; a
  * busy one shows whose device it is, with what can be done to it. Moving a
  * device lights up the empty sockets, and the next one pressed takes it.
  */
@@ -24,7 +25,7 @@ export function initShopMap() {
     page.querySelectorAll('[data-socket]').forEach((button) => {
         const socket = { id: button.dataset.socket, label: button.dataset.label };
 
-        button.addEventListener('click', () => (move.active() ? move.finish(socket) : place(socket)));
+        button.addEventListener('click', () => (move.active() ? move.finish(socket) : openEntryOnSocket(socket)));
     });
 
     page.querySelectorAll('[data-place]').forEach((button) => button.addEventListener('click', () => place(null)));
