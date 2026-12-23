@@ -98,21 +98,35 @@ export function initCursor() {
 
 /**
  * A modal <dialog> lives in the browser's top layer, above any z-index.
- * While one is open, the cursor moves inside it so it stays visible.
+ * While one is open, the cursor moves inside it so it stays visible: the
+ * last one opened, when a question comes up over another window.
  */
 function keepAboveModals(...elements) {
-    const observer = new MutationObserver(() => {
-        const openModal = document.querySelector('dialog[open]');
-        const host = openModal ?? document.body;
+    const dialogs = [...document.querySelectorAll('dialog')];
+    // Some open with the page, before this runs.
+    let open = dialogs.filter((dialog) => dialog.open);
+
+    const follow = () => {
+        const host = open.at(-1) ?? document.body;
 
         if (elements[0].parentElement !== host) {
             host.append(...elements);
         }
+    };
+
+    const observer = new MutationObserver((changes) => {
+        changes.forEach(({ target }) => {
+            open = open.filter((dialog) => dialog !== target);
+
+            if (target.open) {
+                open.push(target);
+            }
+        });
+        follow();
     });
 
-    document.querySelectorAll('dialog').forEach((dialog) => {
-        observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-    });
+    dialogs.forEach((dialog) => observer.observe(dialog, { attributes: true, attributeFilter: ['open'] }));
+    follow();
 }
 
 function readPosition() {
