@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "musab-darwish/charging-point",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "The accounts of a real phone-charging point, moved from two paper notebooks to a web app.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
