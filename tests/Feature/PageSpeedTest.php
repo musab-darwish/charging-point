@@ -84,3 +84,24 @@ test('the browser keeps the CSS, JavaScript and fonts', function () {
         @rmdir($public);
     }
 });
+
+test('only menu links and day arrows load ahead, never a customer from a list', function () {
+    // A row is touched to scroll too: its page would wait ready with a balance that may get old.
+    $this->actingAs(User::factory()->owner()->create());
+    $customer = Customer::factory()->create();
+
+    preg_match('#<script type="speculationrules">(.*?)</script>#s', $this->get('/')->getContent(), $match);
+    $rule = json_decode($match[1], true, flags: JSON_THROW_ON_ERROR)['prefetch'][0];
+
+    expect($rule['where']['selector_matches'])->toBe('nav a, a[data-ahead]')
+        ->and($rule['eagerness'])->toBe('conservative');
+
+    $page = new DOMDocument;
+    @$page->loadHTML($this->get('/customers')->getContent());
+    $list = new DOMXPath($page);
+    $row = $list->query('//a[@href="'.route('customers.show', $customer).'"]')->item(0);
+
+    expect($row)->not->toBeNull()
+        ->and($row->hasAttribute('data-ahead'))->toBeFalse()
+        ->and($list->query('ancestor::nav', $row)->length)->toBe(0);
+});

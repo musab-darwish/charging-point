@@ -175,6 +175,24 @@ html.has-custom-cursor :is(input:not([type='checkbox'], [type='radio'], [type='s
     transform: scale(0.6);
 }
 
+/* From page to page: the old one fades away over the new, instead of a flash
+   (browsers that can't, just open the page). Taps go through to the new page,
+   so nobody waits for it to end (see layouts/partials/head.blade.php). */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+}
+
+::view-transition {
+    pointer-events: none;
+}
+
+::view-transition-group(root),
+::view-transition-old(root) {
+    animation-duration: 130ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,

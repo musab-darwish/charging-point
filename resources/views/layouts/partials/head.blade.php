@@ -19,5 +19,23 @@
     }
 </script>
 
+{{-- Moving between pages: the old one fades away over the new (@view-transition
+     in app.css). The new one is there at once, without rising in as it does on
+     a first visit, and is left out of the fade: a page taking part in it ignores
+     taps until it ends. Before the first paint, or it would show for a moment. --}}
+<script>
+    addEventListener('pagereveal', ({ viewTransition }) => {
+        if (viewTransition) {
+            const page = document.documentElement.style;
+            page.viewTransitionName = 'none';
+            viewTransition.finished.finally(() => (page.viewTransitionName = ''));
+
+            const settle = () => document.getAnimations().forEach((motion) => motion.animationName === 'rise' && motion.finish());
+            settle();
+            document.addEventListener('DOMContentLoaded', settle);
+        }
+    });
+</script>
+
 @fonts
 @vite(['resources/css/app.css', 'resources/js/app.js'])

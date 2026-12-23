@@ -153,7 +153,7 @@ The rules are simple to say and easy to get wrong, so they live in the code and 
 - **Tailwind CSS 4**, an Arabic right-to-left layout built for the phone first and the laptop too, with design tokens for every color.
 - **Plain JavaScript** in small behaviors (`resources/js/behaviors/`): the work window, the customer picker, the socket map and its editor, form checks with messages in Arabic, live search.
 - **MySQL / MariaDB** in production. **SQLite** works for trying it out and runs the tests.
-- **Pest 4**: 385 tests covering the balance rules, reversals, double submits, the statement, the account message, the socket map, the freezer, reports, permissions and more.
+- **Pest 4**: 386 tests covering the balance rules, reversals, double submits, the statement, the account message, the socket map, the freezer, reports, permissions and more.
 - **laravel/passkeys** for fingerprint sign-in, **OpenSpout** for the Excel export.
 
 ## Run it locally

@@ -40,7 +40,7 @@
 
                 <nav aria-label="التنقل بين الفترات" class="flex items-center gap-2">
                     @if ($hasPrevious)
-                        <a href="{{ $link($period->kind, $period->previous()->start) }}" aria-label="الفترة السابقة" title="الفترة السابقة"
+                        <a href="{{ $link($period->kind, $period->previous()->start) }}" data-ahead aria-label="الفترة السابقة" title="الفترة السابقة"
                             class="flex size-12 items-center justify-center rounded-xl border border-rule-strong bg-white transition hover:bg-paper">
                             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                         </a>
@@ -55,7 +55,7 @@
                             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
                         </span>
                     @else
-                        <a href="{{ $link($period->kind, $period->next()->start) }}" aria-label="الفترة التالية" title="الفترة التالية"
+                        <a href="{{ $link($period->kind, $period->next()->start) }}" data-ahead aria-label="الفترة التالية" title="الفترة التالية"
                             class="flex size-12 items-center justify-center rounded-xl border border-rule-strong bg-white transition hover:bg-paper">
                             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                         </a>

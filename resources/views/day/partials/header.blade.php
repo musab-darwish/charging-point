@@ -26,7 +26,7 @@
     </button>
 
     <nav aria-label="التنقل بين الأيام" class="flex items-center gap-2">
-        <a href="{{ \App\Support\WorkDay::url($previous) }}" aria-label="اليوم السابق" title="اليوم السابق"
+        <a href="{{ \App\Support\WorkDay::url($previous) }}" data-ahead aria-label="اليوم السابق" title="اليوم السابق"
             class="flex size-11 items-center justify-center rounded-xl border border-rule-strong bg-white transition hover:bg-paper">
             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
         </a>
@@ -43,7 +43,7 @@
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
             </span>
         @else
-            <a href="{{ \App\Support\WorkDay::url($next) }}" aria-label="اليوم التالي" title="اليوم التالي"
+            <a href="{{ \App\Support\WorkDay::url($next) }}" data-ahead aria-label="اليوم التالي" title="اليوم التالي"
                 class="flex size-11 items-center justify-center rounded-xl border border-rule-strong bg-white transition hover:bg-paper">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
             </a>

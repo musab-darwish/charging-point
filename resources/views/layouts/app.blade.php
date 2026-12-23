@@ -7,6 +7,14 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="rtl">
     <head>
         @include('layouts.partials.head')
+
+        {{-- The next page starts loading when a finger touches its link, not when
+             it lifts. Only the menus and the day and period arrows: rows of a list
+             are touched to scroll too, which would load pages nobody opens and
+             keep one with an old balance ready. --}}
+        <script type="speculationrules">
+            { "prefetch": [{ "source": "document", "where": { "selector_matches": "nav a, a[data-ahead]" }, "eagerness": "conservative" }] }
+        </script>
     </head>
     <body data-today="{{ today()->format('Y-m-d') }}" class="min-h-dvh bg-sheet text-ink antialiased">
         <x-flash />
