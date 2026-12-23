@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerSearchController;
 use App\Http\Controllers\DayController;
 use App\Http\Controllers\DebtorController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FreezeItemController;
 use App\Http\Controllers\OldDebtController;
 use App\Http\Controllers\PasskeyController;
@@ -83,6 +84,12 @@ Route::middleware('auth')->group(function () {
             ->except('show')
             ->parameters(['payment-accounts' => 'account']);
         Route::patch('/payment-accounts/{account}/toggle', [PaymentAccountController::class, 'toggle'])->name('payment-accounts.toggle');
+    });
+
+    Route::middleware('can:manage-expenses')->group(function () {
+        Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('/expenses/{expense}/cancel', [ExpenseController::class, 'cancel'])->name('expenses.cancel');
     });
 
     Route::middleware('can:move-old-debts')->group(function () {

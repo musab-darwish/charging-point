@@ -52,6 +52,15 @@
         </x-nav-item>
     @endcan
 
+    @can('manage-expenses')
+        <x-nav-item layout="side" :href="route('expenses.index')" :active="request()->routeIs('expenses.*')">
+            <x-slot:icon>
+                <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
+            </x-slot:icon>
+            المصاريف
+        </x-nav-item>
+    @endcan
+
     @can('manage-users')
         <x-nav-item layout="side" :href="route('users.index')" :active="request()->routeIs('users.*')">
             <x-slot:icon>

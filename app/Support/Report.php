@@ -29,6 +29,14 @@ final class Report
     /** Work minus payments: positive when debts grew, negative when they shrank. */
     public readonly string $debtChange;
 
+    public readonly ExpenseTotals $expenses;
+
+    /** Work minus the running costs, what customers still owe included. */
+    public readonly string $profit;
+
+    /** Payments minus everything spent, equipment included: the money really left. */
+    public readonly string $inHand;
+
     /** The same totals for the period it is compared with. */
     public readonly string $workBefore;
 
@@ -46,6 +54,10 @@ final class Report
         $this->work = $this->sum($this->days->pluck('work'));
         $this->paid = $this->sum($this->days->pluck('paid'));
         $this->debtChange = bcsub($this->work, $this->paid, 2);
+
+        $this->expenses = new ExpenseTotals($period);
+        $this->profit = bcsub($this->work, $this->expenses->running, 2);
+        $this->inHand = bcsub($this->paid, $this->expenses->total, 2);
 
         $methods = $this->totals($this->movements($period)->credits(), 'method');
         $this->cash = $methods->get(Transaction::CASH, '0.00');

@@ -44,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('move-old-debts', fn (User $user) => $user->is_owner);
         // What the whole point earns.
         Gate::define('view-reports', fn (User $user) => $user->is_owner);
+        Gate::define('manage-expenses', fn (User $user) => $user->is_owner);
         // The file carries customers' names, phones and debts out of the system.
         Gate::define('export-debtors', fn (User $user) => $user->is_owner);
     }

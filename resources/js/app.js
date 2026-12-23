@@ -12,6 +12,7 @@ import { initOldDebts } from './behaviors/old-debts';
 import { initPasskeys } from './behaviors/passkeys';
 import { initPasswordToggles } from './behaviors/password-toggle';
 import { initPaymentDialog } from './behaviors/payment-dialog';
+import { initRecordExpense } from './behaviors/record-expense';
 import { initRecordTransfer } from './behaviors/record-transfer';
 import { initReversal } from './behaviors/reversal';
 import { initStayingForms } from './behaviors/stay';
@@ -29,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initWorkEntry();
     initPaymentDialog();
     initRecordTransfer();
+    initRecordExpense();
     initReversal();
     initAccountMessage();
     initPasskeys();

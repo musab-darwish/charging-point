@@ -100,6 +100,10 @@
             </div>
         </dl>
 
+        @if ($period->kind === 'month' && ($hasMovements || bccomp($report->expenses->total, '0', 2) > 0))
+            @include('reports.partials.profit')
+        @endif
+
         @if ($hasMovements)
             @include('reports.partials.days')
 
