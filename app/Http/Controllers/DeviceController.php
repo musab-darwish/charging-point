@@ -6,6 +6,7 @@ use App\Actions\AddOneTimeCustomer;
 use App\Actions\AssignSockets;
 use App\Actions\HandOverDevice;
 use App\Actions\PlaceDevice;
+use App\Actions\UndoPickup;
 use App\Http\Requests\PlaceDeviceRequest;
 use App\Models\Customer;
 use App\Models\Device;
@@ -104,13 +105,15 @@ class DeviceController extends Controller
     }
 
     /**
-     * Undo a pickup pressed by mistake.
+     * Undo a pickup pressed by mistake, with the cash recorded for it.
      */
-    public function putBack(Device $device): RedirectResponse
+    public function putBack(Request $request, Device $device, UndoPickup $undo): RedirectResponse
     {
-        return $device->putBack()
-            ? $this->toMap('status', 'عاد '.$this->describe($device).' إلى «جاهز للاستلام». إن سُجّلت له دفعة، فألغِها من صفحة الزبون.')
-            : $this->toMap('error', 'هذا الجهاز موجود في المحل.');
+        $cancelled = $undo->handle($device, $request->user());
+
+        return $cancelled === null
+            ? $this->toMap('error', 'هذا الجهاز موجود في المحل.')
+            : $this->toMap('status', 'عاد '.$this->describe($device).' إلى «جاهز للاستلام»'.(bccomp($cancelled, '0', 2) > 0 ? '، وأُلغيت دفعته '.$cancelled.' ₪.' : '.'));
     }
 
     /**

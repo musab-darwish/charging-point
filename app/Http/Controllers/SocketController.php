@@ -36,7 +36,7 @@ class SocketController extends Controller
             'onSockets' => $devices->whereNotNull('socket_id')->keyBy('socket_id'),
             'waiting' => $devices->whereNull('socket_id')->whereNull('ready_at'),
             'ready' => $devices->whereNotNull('ready_at')->sortBy('ready_at'),
-            'pickedUp' => Device::where('picked_up_at', '>=', today())->with(['customer', 'transaction'])->orderByDesc('picked_up_at')->get(),
+            'pickedUp' => Device::where('picked_up_at', '>=', today())->with(['customer', 'transaction', 'pickupPayment.reversal'])->orderByDesc('picked_up_at')->get(),
             'dues' => DeviceDues::for($devices),
             'socketCount' => $map->usableCount(),
             'priceItems' => PriceItem::active()->ordered()->where('category', 'charging')->get(),

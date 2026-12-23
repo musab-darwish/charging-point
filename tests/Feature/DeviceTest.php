@@ -5,6 +5,7 @@ use App\Actions\PlaceDevice;
 use App\Actions\RecordPayment;
 use App\Actions\ReverseTransaction;
 use App\Actions\SaveShopMap;
+use App\Actions\UndoPickup;
 use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Device;
@@ -142,6 +143,40 @@ test('a pickup pressed by mistake can be undone', function () {
         ->and($device->fresh()->picked_up_at)->toBeNull()
         ->and($device->fresh()->ready_at)->not->toBeNull()
         ->and($device->fresh()->putBack())->toBeFalse();
+});
+
+test('undoing a pickup cancels the cash recorded with it, and nothing else', function () {
+    $device = placeDevice(Socket::first());
+    app(RecordPayment::class)->handle($this->customer, '1.00', now(), $this->user, (string) Str::uuid());
+    app(HandOverDevice::class)->handle($device, true, $this->user, (string) Str::uuid());
+    expect($this->customer->balance())->toBe('0.00');
+
+    $this->actingAs($this->user)->get(route('sockets.index'))->assertSee('وتُلغى دفعته 2.00 ₪');
+    $this->patch(route('devices.put-back', $device))
+        ->assertSessionHas('status', fn ($status) => str_contains($status, 'وأُلغيت دفعته 2.00 ₪'));
+
+    // Only the 2.00 of the pickup is owed again; the 1.00 paid before stays.
+    expect($this->customer->balance())->toBe('2.00')
+        ->and($device->fresh()->picked_up_at)->toBeNull();
+
+    // Pressed twice: nothing more is cancelled. Then it can be handed over and undone again.
+    $this->patch(route('devices.put-back', $device))->assertSessionHas('error');
+    expect($this->customer->balance())->toBe('2.00')
+        ->and(app(HandOverDevice::class)->handle($device->fresh(), true, $this->user, (string) Str::uuid()))->toBe('2.00')
+        ->and(app(UndoPickup::class)->handle($device->fresh(), $this->user))->toBe('2.00')
+        ->and($this->customer->balance())->toBe('2.00');
+});
+
+test('undoing a pickup without cash, or with cash already cancelled, leaves the account alone', function () {
+    $onAccount = placeDevice(Socket::first());
+    app(HandOverDevice::class)->handle($onAccount, false, $this->user, (string) Str::uuid());
+    expect(app(UndoPickup::class)->handle($onAccount, $this->user))->toBe('0.00')
+        ->and($this->customer->balance())->toBe('3.00');
+
+    app(HandOverDevice::class)->handle($onAccount->fresh(), true, $this->user, (string) Str::uuid());
+    app(ReverseTransaction::class)->handle($onAccount->fresh()->pickupPayment, 'خطأ', $this->user, (string) Str::uuid());
+    expect(app(UndoPickup::class)->handle($onAccount, $this->user))->toBe('0.00')
+        ->and($this->customer->balance())->toBe('3.00');
 });
 
 test('cancelling the work takes the device off the map', function () {

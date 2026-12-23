@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\Device;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DeviceDues;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,9 @@ class HandOverDevice
 
             $due = $payNow ? DeviceDues::for(collect([$device]))->first() : '0.00';
 
-            if (bccomp($due, '0', 2) > 0) {
-                $this->recordPayment->handle($device->customer, $due, now(), $user, $formToken);
+            if (bccomp($due, '0', 2) > 0 && $this->recordPayment->handle($device->customer, $due, now(), $user, $formToken)) {
+                // Undoing the pickup cancels this payment (UndoPickup).
+                $device->forceFill(['pickup_payment_id' => Transaction::where('form_token', $formToken)->value('id')])->save();
             }
 
             return $due;

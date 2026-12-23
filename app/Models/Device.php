@@ -50,6 +50,16 @@ class Device extends Model
     }
 
     /**
+     * The cash recorded when it was handed over, if any.
+     *
+     * @return BelongsTo<Transaction, $this>
+     */
+    public function pickupPayment(): BelongsTo
+    {
+        return $this->belongsTo(Transaction::class, 'pickup_payment_id');
+    }
+
+    /**
      * @return BelongsTo<Socket, $this>
      */
     public function socket(): BelongsTo
@@ -116,13 +126,14 @@ class Device extends Model
 
     /**
      * Undo a pickup pressed by mistake: it waits ready again. Its old socket
-     * may have been taken since.
+     * may have been taken since. App\Actions\UndoPickup cancels its payment too.
      */
     public function putBack(): bool
     {
         return static::whereKey($this->id)->whereNotNull('picked_up_at')->update([
             'picked_up_at' => null,
             'picked_up_by' => null,
+            'pickup_payment_id' => null,
             'ready_at' => $this->ready_at ?? now(),
         ]) === 1;
     }
