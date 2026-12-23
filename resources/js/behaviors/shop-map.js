@@ -1,5 +1,6 @@
 import { createCustomerPicker } from './customer-picker';
 import { amountProblem, clearFieldError, guardForm } from './forms';
+import { showOnMap, showWholeMaps } from './map-zoom';
 import { matchesSearch } from './search-text';
 
 /**
@@ -52,7 +53,9 @@ function initMove(page) {
             bar.querySelector('[data-move-label]').textContent = `${device.label} (${device.customer})`;
             bar.hidden = false;
             page.dataset.moving = 'true';
-            page.querySelector('[data-socket]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            // All the empty sockets to choose from.
+            showWholeMaps();
+            page.querySelector('[data-map]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         },
         finish: (socket) => {
             form.querySelector('[data-move-socket]').value = socket.id;
@@ -182,6 +185,7 @@ function initDeviceSearch(page) {
     const input = page.querySelector('[data-device-search]');
     const result = page.querySelector('[data-search-result]');
     const devices = [...page.querySelectorAll('[data-device]')];
+    let shown = null;
 
     const apply = () => {
         const typed = input.value.trim();
@@ -195,11 +199,15 @@ function initDeviceSearch(page) {
             }
         });
 
-        // On a phone it may be past the edge of the drawing: slide only the drawing, not the page.
-        const map = found[0]?.closest('[data-map-scroll]');
-        if (map) {
-            const [device, box] = [found[0].getBoundingClientRect(), map.getBoundingClientRect()];
-            map.scrollBy({ left: device.left + device.width / 2 - (box.left + box.width / 2), behavior: 'smooth' });
+        // Come closer to the first one on the map, and back when the search is cleared.
+        const first = found.find((device) => device.closest('[data-map]')) ?? null;
+
+        if (first !== shown) {
+            showWholeMaps();
+            if (first) {
+                showOnMap(first);
+            }
+            shown = first;
         }
 
         result.hidden = typed === '';
