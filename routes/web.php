@@ -13,6 +13,7 @@ use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PaymentAccountController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PriceItemController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReversalController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\TransferVerificationController;
@@ -37,6 +38,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/debtors', [DebtorController::class, 'index'])->name('debtors.index');
     Route::get('/debtors/export', [DebtorController::class, 'export'])->middleware('can:export-debtors')->name('debtors.export');
+    Route::get('/reports', [ReportController::class, 'index'])->middleware('can:view-reports')->name('reports.index');
     Route::get('/transfers', [TransferController::class, 'index'])->name('transfers.index');
 
     Route::get('/freezer', [FreezeItemController::class, 'index'])->name('freezer.index');

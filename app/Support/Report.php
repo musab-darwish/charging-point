@@ -61,6 +61,45 @@ final class Report
     }
 
     /**
+     * The price items that brought in the most, highest first. Each row has:
+     * price_item_id, times (quantities added up) and total (amounts added up).
+     *
+     * @return Collection<int, object{price_item_id: int, times: int|string, total: string|float}>
+     */
+    public function topItems(int $limit = 5): Collection
+    {
+        return $this->movements($this->period)
+            ->debits()
+            ->whereNotNull('price_item_id')
+            ->select('price_item_id')
+            ->selectRaw('SUM(quantity) AS times, SUM(amount) AS total')
+            ->groupBy('price_item_id')
+            ->orderByDesc('total')
+            ->orderBy('price_item_id')
+            ->limit($limit)
+            ->toBase()
+            ->get();
+    }
+
+    /**
+     * The top of the daily chart: a round number just above the busiest day,
+     * easy to halve.
+     */
+    public function chartTop(): int
+    {
+        $highest = (float) $this->days->flatMap(fn (ReportDay $day) => [$day->work, $day->paid])->max();
+        $step = 10 ** max(0, (int) floor(log10(max($highest, 1))));
+
+        foreach ([1, 2, 4, 6, 8, 10] as $times) {
+            if ($highest <= $times * $step) {
+                return max(2, $times * $step);
+            }
+        }
+
+        return 10 * $step;
+    }
+
+    /**
      * The movements that count in a period.
      *
      * @return Builder<Transaction>

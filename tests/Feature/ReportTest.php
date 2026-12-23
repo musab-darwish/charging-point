@@ -2,6 +2,7 @@
 
 use App\Actions\ReverseTransaction;
 use App\Models\Customer;
+use App\Models\PriceItem;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DaySheet;
@@ -167,4 +168,21 @@ test('a quiet period is all zeros', function () {
     expect([$report->work, $report->paid, $report->cash, $report->transfers, $report->awaiting, $report->debtChange, $report->workBefore])
         ->each->toBe('0.00')
         ->and($report->categories)->toBeEmpty();
+});
+
+test('the items that brought in the most come first', function () {
+    [$phone, $laptop, $water] = PriceItem::factory()->count(3)->create();
+
+    worked('2.00', '2026-12-20 10:00', ['price_item_id' => $phone->id, 'quantity' => 2]);
+    worked('1.00', '2026-12-21 10:00', ['price_item_id' => $phone->id, 'quantity' => 1]);
+    worked('10.00', '2026-12-21 10:00', ['price_item_id' => $laptop->id, 'quantity' => 1]);
+    worked('2.50', '2026-12-22 10:00', ['price_item_id' => $water->id, 'quantity' => 5]);
+    worked('99.00', '2026-12-22 10:00'); // «بند آخر»: no price item
+    worked('99.00', '2026-12-10 10:00', ['price_item_id' => $water->id]); // another week
+
+    $top = thisWeek()->topItems(limit: 2);
+
+    expect($top->pluck('price_item_id')->all())->toBe([$laptop->id, $phone->id])
+        ->and((int) $top[1]->times)->toBe(3)
+        ->and((float) $top[1]->total)->toBe(3.0);
 });

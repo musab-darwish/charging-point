@@ -94,6 +94,24 @@ final class ReportPeriod
         return $days;
     }
 
+    /**
+     * «ديسمبر 2026» for a whole month, «من 19 إلى 25 ديسمبر» otherwise.
+     */
+    public function label(): string
+    {
+        if ($this->kind === self::MONTH && $this->end->isSameDay($this->start->endOfMonth())) {
+            return $this->start->translatedFormat('F Y');
+        }
+
+        if ($this->start->isSameDay($this->end)) {
+            return $this->start->translatedFormat('j F');
+        }
+
+        $from = $this->start->isSameMonth($this->end) ? 'j' : 'j F';
+
+        return 'من '.$this->start->translatedFormat($from).' إلى '.$this->end->translatedFormat('j F');
+    }
+
     private function containing(CarbonImmutable $day): self
     {
         return $this->kind === self::WEEK ? self::week($day) : self::month($day);

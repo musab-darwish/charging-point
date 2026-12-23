@@ -14,4 +14,12 @@ final class ReportDay
         public readonly string $work,
         public readonly string $paid,
     ) {}
+
+    /**
+     * How tall an amount's bar is, as a percentage of the chart.
+     */
+    public static function height(string $amount, float $top): float
+    {
+        return $top > 0 ? round((float) $amount / $top * 100, 2) : 0;
+    }
 }
