@@ -10,7 +10,7 @@
 @endphp
 
 @section('content')
-    <div class="space-y-5" data-shop-editor data-grid="{{ $grid }}" data-map="{{ $drawing }}">
+    <div class="space-y-5" data-shop-editor data-grid="{{ $grid }}" data-drawn="{{ $drawing }}">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-3xl font-extrabold">رسم المحل</h1>

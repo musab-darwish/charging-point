@@ -239,3 +239,12 @@ test('several strips are wired to one socket', function () {
     $this->put(route('sockets.update'), ['map' => json_encode($map)])->assertSessionHasNoErrors();
     expect(socketNamed('1')->branches)->toHaveCount(3);
 });
+
+test('the drawing page is not taken for a map to zoom', function () {
+    // map-zoom.js looks for data-map: on this page it would stop the scripts and leave it blank.
+    $this->actingAs($this->owner)->get(route('sockets.edit'))
+        ->assertOk()
+        ->assertSee('data-drawn="', false)
+        ->assertDontSeeHtml(' data-map=')
+        ->assertDontSeeHtml(' data-map ');
+});

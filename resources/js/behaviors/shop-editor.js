@@ -25,7 +25,7 @@ export function initShopEditor() {
     const prefixField = find('strip-prefix');
     const singleTool = root.querySelector('[data-tool="single"]');
 
-    const map = JSON.parse(root.dataset.map);
+    const map = JSON.parse(root.dataset.drawn);
     let area = map[0] ?? addArea('الطابق الأول');
     let strip = null;
     let socket = null;
