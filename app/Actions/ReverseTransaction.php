@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Device;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  * the reversal itself.
  *
  * A freezer pickup charge that is cancelled puts the item back in the freezer.
+ * A charging device whose work is cancelled was never left: it comes off the
+ * shop map, unless its owner already took it.
  */
 class ReverseTransaction
 {
@@ -48,6 +51,8 @@ class ReverseTransaction
                 if ($original->isDebit() && $original->freeze_item_id) {
                     $original->freezeItem->forceFill(['picked_up_at' => null, 'picked_up_by' => null])->save();
                 }
+
+                Device::where('transaction_id', $original->id)->whereNull('picked_up_at')->delete();
 
                 return true;
             });
