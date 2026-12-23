@@ -102,6 +102,38 @@ test('part of the price paid leaves the rest due', function () {
     expect(DeviceDues::for(collect([$device]))->first())->toBe('3.00');
 });
 
+test('several devices of one customer never owe more than what is left', function () {
+    $first = placeDevice(Socket::first(), '2.00');
+    $second = placeDevice(Socket::skip(1)->first(), '2.00');
+    $other = placeDevice(Socket::skip(2)->first(), '5.00', customer: Customer::factory()->create());
+
+    expect(DeviceDues::byCustomer(Device::with('transaction')->get())->all())->toBe([$this->customer->id => '4.00', $other->customer_id => '5.00']);
+
+    app(RecordPayment::class)->handle($this->customer, '3.00', now(), $this->user, (string) Str::uuid());
+
+    // Either phone alone could take the last 1.00, both together owe it once.
+    $devices = Device::with('transaction')->get();
+    expect(DeviceDues::for($devices)->only([$first->id, $second->id])->values()->all())->toBe(['1.00', '1.00'])
+        ->and(DeviceDues::byCustomer($devices)[$this->customer->id])->toBe('1.00');
+});
+
+test('ready devices are listed once per customer, and a pickup can be taken back', function () {
+    $this->customer->update(['name' => 'أبو خليل']);
+    foreach ([0, 1] as $skip) {
+        placeDevice(Socket::skip($skip)->first())->markReady();
+    }
+    $alone = placeDevice(Socket::skip(2)->first(), customer: Customer::factory()->create());
+    $alone->markReady();
+
+    $this->actingAs($this->user)->get(route('sockets.index'))->assertOk()
+        ->assertSee('data-keep-open="ready-'.$this->customer->id.'"', false)
+        ->assertDontSee('data-keep-open="ready-'.$alone->customer_id.'"', false)
+        ->assertSeeInOrder(['جاهز للاستلام', 'أبو خليل', 'باور ×2', '6.00 ₪']);
+
+    $alone->pickUp($this->user);
+    $this->get(route('sockets.index'))->assertSee('تراجع عن التسليم');
+});
+
 test('a pickup pressed by mistake can be undone', function () {
     $device = placeDevice(Socket::first());
     $device->pickUp($this->user);

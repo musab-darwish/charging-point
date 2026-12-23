@@ -6,6 +6,7 @@ import { initDayFilter } from './behaviors/day-filter';
 import { initDayNav } from './behaviors/day-nav';
 import { initFlashMessages } from './behaviors/flash';
 import { initFreezer } from './behaviors/freezer';
+import { initKeepOpen } from './behaviors/keep-open';
 import { initListFilters } from './behaviors/list-filter';
 import { initLivePage } from './behaviors/live-page';
 import { initLiveSearch } from './behaviors/live-search';
@@ -27,6 +28,7 @@ import { initSubmitLocks } from './behaviors/submit-lock';
 import { initWorkEntry } from './behaviors/work-entry';
 
 document.addEventListener('DOMContentLoaded', () => {
+    initKeepOpen(); // Before the scroll position is put back
     initConfirmDialogs();
     initSubmitLocks();
     initStayingForms();

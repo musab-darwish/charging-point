@@ -200,6 +200,9 @@ function initDeviceSearch(page) {
             }
         });
 
+        // One folded under its owner's name comes into view.
+        found.forEach((device) => device.closest('details')?.setAttribute('open', ''));
+
         // Come closer to the first one on the map, and back when the search is cleared.
         const first = found.find((device) => device.closest('[data-map]')) ?? null;
 

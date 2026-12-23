@@ -26,8 +26,8 @@
     ]);
     $search = fn ($device) => $device->customer->name.' '.$device->customer->phone_local.' '.$device->label();
     $lists = [
-        ['ينتظر إبريزاً', $waiting, 'أجهزة وصلت ولم توضع على إبريز بعد.'],
-        ['جاهز للاستلام', $ready, 'انتهى شحنها وفُصلت، وتنتظر أصحابها.'],
+        ['waiting', 'ينتظر إبريزاً', $waiting, 'أجهزة وصلت ولم توضع على إبريز بعد.'],
+        ['ready', 'جاهز للاستلام', $ready, 'انتهى شحنها وفُصلت، وتنتظر أصحابها.'],
     ];
 @endphp
 
@@ -98,29 +98,17 @@
             @endforeach
 
             <div class="grid items-start gap-6 lg:grid-cols-2">
-                @foreach ($lists as [$title, $devices, $about])
+                @foreach ($lists as [$key, $title, $devices, $about])
                     @continue($devices->isEmpty())
+                    @php($owed = App\Support\DeviceDues::byCustomer($devices))
                     <section class="animate-rise overflow-hidden rounded-2xl border border-rule bg-white" aria-label="{{ $title }}">
                         <header class="border-b border-rule bg-sheet/60 px-4 py-3 sm:px-5">
                             <h2 class="text-lg font-extrabold">{{ $title }} <span class="tabular-nums text-ink-muted">({{ $devices->count() }})</span></h2>
                             <p class="text-sm text-ink-muted">{{ $about }}</p>
                         </header>
                         <ul class="divide-y divide-dashed divide-rule">
-                            @foreach ($devices as $device)
-                                <li>
-                                    <button type="button" data-device="{{ $details($device) }}" data-search="{{ $search($device) }}"
-                                        class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-start transition hover:bg-paper/60 data-[found=false]:opacity-30 data-[found=true]:bg-credit-soft sm:px-5">
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block truncate font-bold">{{ $device->customer->name }}</span>
-                                            <span class="block truncate text-sm text-ink-muted">{{ $device->label() }} · {{ $since($device->placed_at) }}</span>
-                                        </span>
-                                        @if (bccomp($dues[$device->id], '0', 2) > 0)
-                                            <span class="shrink-0 font-bold tabular-nums text-debit">{{ $dues[$device->id] }} ₪</span>
-                                        @else
-                                            <span class="shrink-0 text-sm font-bold text-credit">مدفوع</span>
-                                        @endif
-                                    </button>
-                                </li>
+                            @foreach ($devices->groupBy('customer_id') as $customerId => $group)
+                                <li>@include('sockets.partials.device-group', ['owed' => $owed[$customerId]])</li>
                             @endforeach
                         </ul>
                     </section>
@@ -128,16 +116,25 @@
             </div>
 
             @if ($pickedUp->isNotEmpty())
-                <details class="rounded-2xl border border-rule bg-white">
-                    <summary class="flex min-h-13 cursor-pointer items-center px-4 font-bold sm:px-5">استُلمت اليوم ({{ $pickedUp->count() }})</summary>
+                <details class="group rounded-2xl border border-rule bg-white" data-keep-open="picked-up">
+                    <summary class="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 font-bold transition hover:bg-paper/60 sm:px-5 [&::-webkit-details-marker]:hidden">
+                        <svg class="size-5 shrink-0 text-ink-muted transition group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                        استُلمت اليوم ({{ $pickedUp->count() }})
+                    </summary>
                     <ul class="divide-y divide-dashed divide-rule border-t border-rule">
                         @foreach ($pickedUp as $device)
                             <li class="flex items-center gap-3 px-4 py-2 sm:px-5">
-                                <p class="min-w-0 flex-1 truncate"><b>{{ $device->customer->name }}</b> <span class="text-sm text-ink-muted">{{ $device->label() }} · {{ $device->picked_up_at->format('H:i') }}</span></p>
+                                <p class="min-w-0 flex-1">
+                                    <span class="block truncate font-bold">{{ $device->customer->name }}</span>
+                                    <span class="block truncate text-sm text-ink-muted">{{ $device->label() }} · {{ $device->picked_up_at->format('H:i') }}</span>
+                                </p>
                                 <form method="POST" action="{{ route('devices.put-back', $device) }}" data-submit-lock data-stay data-safe-again>
                                     @csrf
                                     @method('PATCH')
-                                    <button type="submit" class="h-11 rounded-lg px-3 text-sm font-bold text-ink-muted transition hover:bg-paper hover:text-ink">لم يُستلم</button>
+                                    <button type="submit" class="inline-flex h-11 items-center gap-2 rounded-xl border border-rule-strong bg-white px-3.5 text-sm font-bold transition hover:border-ink-muted hover:bg-paper active:scale-[.97]">
+                                        <svg class="size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+                                        تراجع عن التسليم
+                                    </button>
                                 </form>
                             </li>
                         @endforeach
