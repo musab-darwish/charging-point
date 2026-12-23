@@ -7,11 +7,13 @@ use App\Models\Device;
 use App\Models\PaymentAccount;
 use App\Models\PriceItem;
 use App\Models\Socket;
+use App\Support\BackupStatus;
 use App\Support\DaySheet;
 use App\Support\ShopMap;
 use App\Support\UnplacedDevices;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -50,6 +52,7 @@ class DayController extends Controller
 
         return view('day.show', [
             'sheet' => $sheet,
+            'backup' => $day->isToday() && Gate::allows('see-backups') ? BackupStatus::current() : null,
             'unplaced' => $unplaced,
             'shopMap' => $unplaced->isNotEmpty() ? new ShopMap : null,
             'onSockets' => $unplaced->isNotEmpty() ? Device::whereNotNull('socket_id')->with('customer')->get()->keyBy('socket_id') : collect(),

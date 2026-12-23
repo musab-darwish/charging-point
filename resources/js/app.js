@@ -1,4 +1,5 @@
 import { initAccountMessage } from './behaviors/account-message';
+import { initBackupNotice } from './behaviors/backup-notice';
 import { initConfirmDialogs } from './behaviors/confirm';
 import { initCursor } from './behaviors/cursor';
 import { initDayFilter } from './behaviors/day-filter';
@@ -42,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initReversal();
     initAccountMessage();
     initPasskeys();
+    initBackupNotice();
     initDayNav();
     initDayFilter();
     initListFilters();

@@ -8,6 +8,8 @@
 
         @include('passkeys.partials.offer')
 
+        @includeWhen($backup, 'day.partials.backup-notice')
+
         @include('day.partials.errors')
 
         @include('day.partials.summary')
