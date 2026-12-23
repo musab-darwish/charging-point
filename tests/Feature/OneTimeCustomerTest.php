@@ -172,6 +172,38 @@ test('the picker offers a one-time customer for a week after they were last seen
         ->and($found[0]['oneTime'])->toBeFalse();
 });
 
+test('an old one-time customer comes back by exact name or whole phone, and takes work', function () {
+    $old = Customer::factory()->oneTime()->create(['name' => 'صاحب الآيفون', 'phone' => '970599123456']);
+    Transaction::factory()->for($old)->debit('2.00')->create(['occurred_at' => now()->subDays(20)]);
+
+    $find = fn (string $term) => $this->actingAs($this->user)->getJson(route('customers.search', ['q' => $term]))->json();
+
+    expect($find('صاحب'))->toBe([])
+        ->and($find('0599123'))->toBe([])
+        ->and($find('0599 123 456'))->toHaveCount(1)
+        ->and($find('  صاحب   الآيفون '))->toHaveCount(1)
+        ->and($find('صاحب الآيفون')[0])->toMatchArray(['id' => $old->id, 'exact' => true, 'lastSeen' => now()->subDays(20)->format('j-n-Y')]);
+
+    $form = array_diff_key(oneTimeForm(['customer_id' => $old->id]), array_flip(['one_time', 'one_time_name', 'one_time_phone', 'one_time_phone_prefix']));
+    $this->post('/work', $form)->assertSessionHasNoErrors();
+
+    // Seen today, so part of the name is enough again.
+    expect($find('صاحب'))->toHaveCount(1)
+        ->and($old->transactions()->count())->toBeGreaterThan(1);
+});
+
+test('the exact name comes first however many share part of it', function () {
+    foreach (range(1, 9) as $number) {
+        Customer::factory()->create(['name' => "أبو أحمد {$number}"]);
+    }
+    Customer::factory()->create(['name' => 'أحمد']);
+
+    $found = $this->actingAs($this->user)->getJson(route('customers.search', ['q' => 'أحمد']))->json();
+
+    expect($found[0]['name'])->toBe('أحمد')
+        ->and(collect($found)->where('exact', true))->toHaveCount(1);
+});
+
 test('a one-time customer can be made a regular one', function () {
     $customer = Customer::factory()->oneTime()->create(['name' => 'رجع']);
 

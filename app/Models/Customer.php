@@ -76,17 +76,22 @@ class Customer extends Model
     /**
      * Customers the picker offers: every regular customer, and a one-time
      * one only while they were last seen within ONE_TIME_SEARCH_DAYS (they
-     * may come back for their phone, then they drop out of the way).
+     * may come back for their phone, then they drop out of the way). Typing
+     * their exact name or whole phone number brings them back at any time:
+     * the name is taken, so it can't be added as a new customer.
      *
      * @param  Builder<self>  $query
      */
-    public function scopePickable(Builder $query): void
+    public function scopePickable(Builder $query, string $term = ''): void
     {
+        $phone = ltrim(preg_replace('/\D/', '', $term), '0');
         $since = now()->subDays(self::ONE_TIME_SEARCH_DAYS)->startOfDay();
 
-        $query->regular()->where(function (Builder $query) use ($since) {
+        $query->regular()->where(function (Builder $query) use ($since, $term, $phone) {
             $query->where('is_one_time', false)
-                ->orWhereHas('transactions', fn (Builder $query) => $query->where('occurred_at', '>=', $since));
+                ->orWhereHas('transactions', fn (Builder $query) => $query->where('occurred_at', '>=', $since))
+                ->when($term !== '', fn (Builder $query) => $query->orWhere('name', $term))
+                ->when(strlen($phone) >= 9, fn (Builder $query) => $query->orWhere('phone', 'like', "%{$phone}"));
         });
     }
 

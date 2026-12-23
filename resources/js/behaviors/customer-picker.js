@@ -54,7 +54,8 @@ export function createCustomerPicker(form, onChange) {
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
             const customers = await response.json();
-            const exact = customers.some((customer) => customer.name === term);
+            // The server decides whether the name is taken, the same way it would on saving.
+            const exact = customers.some((customer) => customer.exact) || walkIn?.name === term;
 
             options = [
                 ...(walkIn && (term === '' || walkIn.name.includes(term)) ? [walkIn] : []),
@@ -196,7 +197,10 @@ function describe(customer) {
 
     const [text, tone] = describeBalance(customer.balance);
 
-    return [customer.oneTime ? `لمرة واحدة · ${text}` : text, tone];
+    // When they were last here helps tell them from a stranger with the same name.
+    const visit = customer.lastSeen ? `لمرة واحدة، آخر مرة ${customer.lastSeen}` : 'لمرة واحدة';
+
+    return [customer.oneTime ? `${visit} · ${text}` : text, tone];
 }
 
 function describeBalance(amount) {
