@@ -16,8 +16,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-record-work.gif" width="300" alt="Recording a customer's work on the phone, then marking it paid">
+  <img src="docs/screenshots/phone-record-work.gif" width="300" alt="Recording a customer's work on the phone, tapping the sockets their two phones are on, then marking it paid">
 </p>
+
+<p align="center"><sub>One customer, start to finish: pick the name, tap what they left, tap the sockets, mark it paid.</sub></p>
 
 ---
 
@@ -37,41 +39,99 @@ It worked, until it didn't. Every total was added up by hand. A crossed-out line
 
 <p align="center"><sub>The real notebooks: a page of the day notebook, and a page of the debt notebook. The customers' names are pixelated.</sub></p>
 
-**Nuqta Shahn** replaces both notebooks with one system: the day's work is priced as it's recorded, every item lands on the customer's account the moment it's written down, and each customer has a running balance, a statement by day, and an account message ready to send on WhatsApp.
+**Nuqta Shahn** replaces both notebooks with one system: the day's work is priced as it's recorded, every item lands on the customer's account the moment it's written down, and each customer has a running balance, a statement by day, and an account message ready to send on WhatsApp. It has since grown a map of the shop's sockets, reports and expenses.
 
 It's been in daily use at the charging point since November 2026.
 
 ## What it does
 
-- **Today's work** is the home screen. Pick a customer (search, the walk-in customer, or a new name), tap the items, record. Each customer gets a card for the day showing what they left and whether it's *paid*, *not paid yet* or *partly paid*. Any past day opens the same way, like turning back the pages of the notebook.
-- **Payments**, in cash or by app transfer to one of the shop's accounts. A transfer counts straight away and waits for the owner to confirm it arrived.
-- **Customer pages** with the balance and a statement grouped by day, newest first, with the running balance at the end of each day.
-- **Debtors list**, highest balance first, with each customer's last payment and how long ago it was. The owner can export it to Excel.
-- **Account message**: a short version (last payment, what came after, what's owed now) or the full statement, ready to copy, send on WhatsApp or by SMS.
-- **The freezer**: items left for days, with a day counter, priced when they're collected.
-- **Corrections, not deletions**: a mistake is undone by an opposite record with a required reason, and stays visible, struck through.
-- **Old debts** carried over from the paper notebook, once per customer.
-- **Users**: the owner adds workers; everyone's records are signed with their name. Sign-in by fingerprint on the phone (passkeys), and the app installs on the home screen.
+The interface is in Arabic, right to left, and works on a phone and a laptop. **Every screenshot uses made-up demo data.**
 
-## Screenshots
+[Today's work](#todays-work) · [The shop's sockets](#the-shops-sockets) · [Customers and debts](#customers-and-debts) · [Transfers and the freezer](#transfers-and-the-freezer) · [Reports and expenses](#reports-and-expenses) · [Built for a bad connection](#built-for-a-bad-connection)
+
+### Today's work
+
+The home screen. Every customer of the day has a card with what they left and whether it's *paid*, *not paid yet* or *partly paid*. Any past day opens the same way, like turning back the pages of the notebook.
+
+<img src="docs/screenshots/laptop-day.png" alt="Today's work: totals for the day, and a card per customer with their items and status">
+
+- **Recording** is a name and a few taps: search for the customer, tap the items, adjust quantity or price, record it on their account or as paid. On a laptop the whole window works from the keyboard.
+- **Quick sale** is for someone who buys a drink and pays on the spot, without a name.
+- **One-time customers** leave a phone once and get an account of their own, without crowding the regulars' list.
+
+<img src="docs/screenshots/laptop-record-work.png" alt="Recording work: the price list on one side, the chosen items and total on the other">
+
+<p align="center">
+  <img src="docs/screenshots/phone-day.png" width="240" alt="Today's work on a phone">
+  <img src="docs/screenshots/phone-quick-sale.png" width="240" alt="Quick sale: two drinks and a coffee, paid in cash">
+  <img src="docs/screenshots/phone-choose-socket.png" width="240" alt="Choosing the socket each device was put on, right after recording">
+</p>
+
+### The shop's sockets
+
+A map of the real shop, so "where's my phone?" has an answer. Each socket is where it is on the wall, busy ones are filled in with the customer's name, and a red dot marks a device that's been there since yesterday.
+
+<img src="docs/screenshots/laptop-sockets.png" alt="The map: power strips in their real places, cables between them, and a name on every busy socket">
+
+- **Recording asks where each device went**: one tap per device. It can start from the map too, by tapping an empty socket.
+- **Tapping a busy socket** shows whose device it is, since when, and what's left to pay. From there it can be moved, marked as charged, or handed over and paid.
+- **Charged devices** wait in a "ready" list grouped by customer. A handover made by mistake can be undone, along with its payment.
+- **On a phone** the whole shop fits the screen, and a tap zooms in.
+
+<p align="center">
+  <img src="docs/screenshots/phone-sockets.png" width="240" alt="The whole shop on a phone">
+  <img src="docs/screenshots/phone-device.png" width="240" alt="A device's card: whose it is, since when, and what is left to pay">
+  <img src="docs/screenshots/phone-ready.png" width="240" alt="Devices ready to collect, grouped by customer, and the ones collected today">
+</p>
+
+The owner draws the map: add power strips, drag and turn them until they match the shop, and plug one strip into another's socket by a cable or an adapter.
+
+<img src="docs/screenshots/laptop-draw-shop.png" alt="Drawing the shop: a selected power strip, its cable, and the tools to turn, extend or unplug it">
+
+### Customers and debts
 
 | | |
 | --- | --- |
-| ![Today's work on a laptop](docs/screenshots/laptop-day.png) | ![Recording work on a laptop](docs/screenshots/laptop-record-work.png) |
-| **Today's work**: the day's customers, their items and status | **Recording work**: customer, items, quantity and price |
-| ![A customer's statement](docs/screenshots/laptop-customer.png) | ![The account message](docs/screenshots/laptop-account-message.png) |
-| **A customer**: balance and statement by day | **Account message**: ready for WhatsApp |
-| ![The debtors list](docs/screenshots/laptop-debtors.png) | ![Sign in](docs/screenshots/laptop-sign-in.png) |
-| **Debtors**: who owes, highest first | **Sign in**: password or fingerprint |
+| ![A customer's page](docs/screenshots/laptop-customer.png) | ![The account message](docs/screenshots/laptop-account-message.png) |
+| **A customer**: the balance, and a statement by day with the balance after each one | **Account message**: short or in full, ready to copy, or to send on WhatsApp or by SMS |
+| ![The debtors list](docs/screenshots/laptop-debtors.png) | ![The sign-in page](docs/screenshots/laptop-sign-in.png) |
+| **Debtors**: highest first, with the last payment, search, and an Excel export for the owner | **Sign in**: with a password, or a fingerprint on the phone (passkeys) |
+
+- **Corrections, not deletions**: a mistake is undone by an opposite record with a required reason, and stays visible, struck through.
+- **Old debts** were carried over from the paper notebook, once per customer.
+- **Users**: the owner adds workers, and every record carries the name of whoever made it. Prices, reports, expenses and confirming transfers are the owner's alone.
+
+### Transfers and the freezer
+
+| | |
+| --- | --- |
+| ![Transfers waiting to be confirmed](docs/screenshots/laptop-transfers.png) | ![The freezer](docs/screenshots/laptop-freezer.png) |
+| **Transfers**: grouped by the account they were sent to, until the owner confirms they arrived | **The freezer**: things left for days, with a day counter, priced when they are collected |
+
+### Reports and expenses
+
+A week or a month at a glance: work done, money received, what was added to the debts, and how it compares with the same days of the period before. The month also takes off the expenses to show the profit and the cash actually left.
+
+<img src="docs/screenshots/laptop-report.png" alt="The monthly report: work, money received, profit after expenses, a day-by-day chart, and the best-earning items">
+
+<img src="docs/screenshots/laptop-expenses.png" alt="Expenses of the month by category, with a cancelled one struck through and its reason">
+
+### The same pages on a phone
 
 <p align="center">
-  <img src="docs/screenshots/phone-day.png" width="200" alt="Today's work on a phone">
-  <img src="docs/screenshots/phone-record-work.png" width="200" alt="Recording work on a phone">
-  <img src="docs/screenshots/phone-customer.png" width="200" alt="A customer on a phone">
+  <img src="docs/screenshots/phone-customer.png" width="200" alt="A customer's page on a phone">
+  <img src="docs/screenshots/phone-account-message.png" width="200" alt="The account message on a phone">
   <img src="docs/screenshots/phone-freezer.png" width="200" alt="The freezer on a phone">
+  <img src="docs/screenshots/phone-report.png" width="200" alt="The monthly report on a phone">
 </p>
 
-The interface is in Arabic, right to left. Every screenshot uses made-up demo data.
+### Built for a bad connection
+
+The internet at the shop comes and goes, so the app expects it to.
+
+- If the connection drops while saving, the form stays as it was and tries again by itself. However many times it's sent, it's recorded once.
+- Recording the same thing for the same customer within five minutes asks first: is this a new one, or the same one again?
+- When there's no internet at all, the notebook comes back out, and the records are entered later with their real date.
 
 ## How the accounts work
 
@@ -84,15 +144,16 @@ The rules are simple to say and easy to get wrong, so they live in the code and 
 - **Prices are stored with each item**, so changing the price list never rewrites history.
 - **Records are never edited or deleted.** A mistake is fixed by a reversal: the opposite type, the same amount, on the original's moment, pointing back at it (`reverses_id`, unique, so nothing is reversed twice). The day's totals correct themselves, and who cancelled what, and why, stays on record.
 - **Money is `decimal(10,2)`** in the database and `bcmath` in PHP. No floats anywhere near a shekel.
-- **A form can't be recorded twice.** The save button locks after the first tap, and every form carries a token stored with a unique index, so a double tap on a slow connection records once. Anything that writes to more than one table runs in a database transaction, with row locks where two people could act at once.
+- **A form can't be recorded twice.** The save button locks after the first tap, and every form carries a token stored with a unique index, so a double tap or a retry on a slow connection records once. Anything that writes to more than one table runs in a database transaction, with row locks where two people could act at once.
+- **One device per socket** is a unique index, not just a check, so two people can't put two devices on the same one.
 
 ## Tech stack
 
 - **Laravel 13** (PHP 8.3+) with **Blade**: server-rendered pages, no API, no JavaScript framework.
 - **Tailwind CSS 4**, an Arabic right-to-left layout built for the phone first and the laptop too, with design tokens for every color.
-- **Plain JavaScript** in small behaviors (`resources/js/behaviors/`): the work window, the customer picker, form checks with messages in Arabic, live search.
+- **Plain JavaScript** in small behaviors (`resources/js/behaviors/`): the work window, the customer picker, the socket map and its editor, form checks with messages in Arabic, live search.
 - **MySQL / MariaDB** in production. **SQLite** works for trying it out and runs the tests.
-- **Pest 4**: 249 tests covering the balance rules, reversals, double submits, the statement, the account message, the freezer, permissions and more.
+- **Pest 4**: 382 tests covering the balance rules, reversals, double submits, the statement, the account message, the socket map, the freezer, reports, permissions and more.
 - **laravel/passkeys** for fingerprint sign-in, **OpenSpout** for the Excel export.
 
 ## Run it locally
@@ -117,7 +178,7 @@ touch database/database.sqlite
 
 (To use MySQL instead, keep `DB_CONNECTION=mysql` and create an empty `charging_point` database.)
 
-Fill it with two weeks of made-up work up to today, and start the server:
+Fill it with two months of made-up work up to today, a drawn shop and its expenses, and start the server:
 
 ```bash
 php artisan migrate:fresh --seed --seeder=DemoSeeder
@@ -136,11 +197,11 @@ php artisan test
 
 ## How it runs at the shop
 
-The app runs on a laptop at the charging point. [Tailscale](https://tailscale.com) serves it over HTTPS to the phones on the owner's private network only, so there's no public server and no monthly bill. Scheduled tasks start it at logon and back the database up every night to a Google Drive folder, keeping the last 30 days (`php artisan backup:database`). When the internet is down, the notebook comes back out, and the records are entered later with their real date.
+The app runs on a laptop at the charging point. [Tailscale](https://tailscale.com) serves it over HTTPS to the phones on the owner's private network only, so there's no public server and no monthly bill. Scheduled tasks start it at logon and back the database up every night to a Google Drive folder, keeping the last 30 days (`php artisan backup:database`). If a day passes without a backup, the owner sees it on the home screen, by date.
 
 ## What's next
 
-Not built yet, on purpose: a board of which device is on which socket, drink stock with low-stock alerts, expenses, daily and monthly income reports, Excel exports beyond the debtors list, an editable message template, a credit limit per customer, working offline, and an English interface.
+Not built yet, on purpose: drink stock with low-stock alerts, Excel exports beyond the debtors list, an editable message template, a credit limit per customer, working offline, and an English interface.
 
 ## Author
 

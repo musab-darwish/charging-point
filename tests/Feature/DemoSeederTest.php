@@ -1,9 +1,14 @@
 <?php
 
+use App\Models\Area;
 use App\Models\Customer;
+use App\Models\Device;
+use App\Models\Expense;
 use App\Models\FreezeItem;
 use App\Models\PaymentAccount;
 use App\Models\PriceItem;
+use App\Models\Socket;
+use App\Models\Strip;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DaySheet;
@@ -12,7 +17,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\Hash;
 
-test('it fills an empty database with two weeks of work up to today', function () {
+test('it fills an empty database with two months of work up to today', function () {
     $this->seed(DemoSeeder::class);
 
     $owner = User::where('username', DemoSeeder::OWNER_USERNAME)->sole();
@@ -21,7 +26,7 @@ test('it fills an empty database with two weeks of work up to today', function (
         ->and(Hash::check(DemoSeeder::OWNER_PASSWORD, $owner->password))->toBeTrue()
         ->and(Customer::permanent()->count())->toBe(20)
         ->and(Transaction::whereDate('occurred_at', today())->exists())->toBeTrue()
-        ->and(Transaction::whereDate('occurred_at', today()->subDays(13))->exists())->toBeTrue()
+        ->and(Transaction::whereDate('occurred_at', today()->subDays(61))->exists())->toBeTrue()
         ->and((new DaySheet(CarbonImmutable::today()))->rows)->not->toBeEmpty();
 });
 
@@ -51,7 +56,13 @@ test('it shows every part of the system', function () {
         ->and(Transaction::where('method', Transaction::TRANSFER)->whereNotNull('verified_at')->exists())->toBeTrue()
         ->and(FreezeItem::whereNull('picked_up_at')->count())->toBe(3)
         ->and(FreezeItem::whereNotNull('picked_up_at')->count())->toBe(3)
-        ->and(Customer::oneTime()->count())->toBe(1);
+        ->and(Customer::oneTime()->count())->toBe(1)
+        ->and(Device::whereNotNull('socket_id')->count())->toBe(14)
+        ->and(Device::inShop()->whereNotNull('ready_at')->count())->toBe(4)
+        ->and(Device::inShop()->whereNull('ready_at')->whereNull('socket_id')->count())->toBe(1)
+        ->and(Device::whereNotNull('pickup_payment_id')->count())->toBe(1)
+        ->and(Expense::count())->toBe(11)
+        ->and(Expense::whereNotNull('cancelled_at')->count())->toBe(1);
 });
 
 test('it gives the same data every time', function () {
@@ -64,6 +75,12 @@ test('it gives the same data every time', function () {
     $first = $snapshot();
 
     // Empty it again (reversals first, they point at what they cancel).
+    Device::query()->delete();
+    Strip::query()->update(['parent_socket_id' => null]);
+    Socket::query()->delete();
+    Strip::query()->delete();
+    Area::query()->delete();
+    Expense::query()->delete();
     Transaction::whereNotNull('reverses_id')->delete();
     Transaction::query()->delete();
     FreezeItem::query()->delete();

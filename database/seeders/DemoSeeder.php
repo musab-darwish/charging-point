@@ -3,15 +3,20 @@
 namespace Database\Seeders;
 
 use App\Actions\AddOneTimeCustomer;
+use App\Actions\HandOverDevice;
 use App\Actions\PickUpFreezeItem;
+use App\Actions\PlaceDevice;
 use App\Actions\RecordOpeningBalance;
 use App\Actions\RecordPayment;
 use App\Actions\RecordWork;
 use App\Actions\ReverseTransaction;
+use App\Actions\SaveShopMap;
 use App\Actions\StoreFreezeItem;
 use App\Models\Customer;
+use App\Models\Expense;
 use App\Models\PaymentAccount;
 use App\Models\PriceItem;
+use App\Models\Socket;
 use App\Models\Transaction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -25,7 +30,7 @@ use RuntimeException;
 
 /**
  * Made-up data to show the system (screenshots, anyone trying it locally):
- * two weeks of a charging point's work up to today, recorded through the
+ * two months of a charging point's work up to today, recorded through the
  * app's own actions so it follows the same rules as the real thing.
  *
  *   php artisan migrate:fresh --seed --seeder=DemoSeeder
@@ -44,7 +49,8 @@ class DemoSeeder extends Seeder
 
     public const OWNER_PASSWORD = 'demo-password';
 
-    private const DAYS = 14;
+    /** Enough for a whole month's report, next to the month before. */
+    private const DAYS = 62;
 
     private Randomizer $random;
 
@@ -82,6 +88,8 @@ class DemoSeeder extends Seeder
             $this->freezer($customers, $today);
             $this->oneTimeVisitor($today);
             $this->confirmOldTransfers($today);
+            $this->expenses($today);
+            $this->shopMap($customers, $today);
         } finally {
             Carbon::setTestNow();
             CarbonImmutable::setTestNow();
@@ -350,6 +358,114 @@ class DemoSeeder extends Seeder
                 $this->at(CarbonImmutable::parse($transfer->occurred_at)->addHours(3));
                 $transfer->verify();
             });
+    }
+
+    /**
+     * What the shop spends, this month and the one before, with one entered by mistake.
+     */
+    private function expenses(CarbonImmutable $today): void
+    {
+        $list = [
+            [2, 'supplies', '24.00', 'كرتونة شراب'],
+            [4, 'internet', '30.00', null],
+            [6, 'maintenance', '12.00', 'تغيير فيش مشترك'],
+            [9, 'power', '95.00', 'اشتراك المولّد'],
+            [12, 'supplies', '18.00', 'مي وقهوة'],
+            [15, 'equipment', '70.00', 'مشترك جديد وكوابل'],
+            [33, 'supplies', '26.00', 'كرتونة شراب'],
+            [35, 'internet', '30.00', null],
+            [40, 'power', '110.00', 'اشتراك المولّد'],
+            [47, 'wages', '40.00', 'مساعدة يومين'],
+        ];
+
+        foreach ($list as [$daysAgo, $category, $amount, $note]) {
+            $this->at($today->subDays($daysAgo)->setTime(19, 0));
+            $this->expense($today->subDays($daysAgo), $category, $amount, $note);
+        }
+
+        $this->at($today->subDays(4)->setTime(19, 5));
+        $this->expense($today->subDays(4), 'internet', '30.00', null)->cancel('سُجّل مرتين', $this->owner);
+    }
+
+    private function expense(CarbonImmutable $day, string $category, string $amount, ?string $note): Expense
+    {
+        return Expense::create([
+            'category' => $category,
+            'amount' => $amount,
+            'note' => $note,
+            'spent_on' => $day,
+            'form_token' => $this->token(),
+            'user_id' => $this->owner->id,
+        ]);
+    }
+
+    /**
+     * The shop's sockets as they'd be on the wall, and this morning's devices:
+     * charging, ready, waiting for a socket, and one there since yesterday.
+     *
+     * @param  Collection<int, Customer>  $customers
+     */
+    private function shopMap(Collection $customers, CarbonImmutable $today): void
+    {
+        $strip = fn (string $key, string $prefix, array $cells, ?array $parent = null, bool $adapter = false) => [
+            'id' => null, 'key' => $key, 'prefix' => $prefix, 'adapter' => $adapter,
+            'parent' => $parent ? ['strip' => $parent[0], 'number' => $parent[1]] : null,
+            'sockets' => collect($cells)->map(fn (array $cell, int $index) => ['number' => $index + 1, 'col' => $cell[0], 'row' => $cell[1]])->all(),
+        ];
+        $row = fn (int $from, int $to, int $row) => array_map(fn (int $col) => [$col, $row], range($from, $to));
+        $column = fn (int $col, int $from, int $to) => array_map(fn (int $row) => [$col, $row], range($from, $to));
+
+        app(SaveShopMap::class)->handle([
+            ['id' => null, 'name' => 'الطاولة الرئيسية', 'strips' => [
+                $strip('main', '', [...$row(0, 9, 0), ...$row(0, 9, 1)]),
+                $strip('b', 'B', $column(0, 3, 6), ['main', 11]),
+                $strip('three', '', $row(3, 5, 3), ['main', 15], true),
+                $strip('c', 'C', $row(6, 9, 5), ['main', 20]),
+            ]],
+            ['id' => null, 'name' => 'الخزانة الزجاجية', 'strips' => [$strip('d', 'D', $row(0, 5, 0))]],
+        ]);
+
+        $sockets = Socket::with('strip')->get()->keyBy(fn (Socket $socket) => $socket->label());
+        $place = app(PlaceDevice::class);
+
+        // Who, what, where (null: no socket free for it yet), a note, and whether they paid up front.
+        $devices = [
+            [-1, 18, 40, 12, 'بطارية', 'D5', 'سوداء كبيرة', false],
+            [0, 8, 10, 0, 'جوال بدون شاحن', '2', 'سامسونج أسود', false],
+            [0, 8, 10, 0, 'باور', '3', null, false],
+            [0, 8, 25, 5, 'جوال مع شاحن', '6', 'آيفون أزرق', true],
+            [0, 8, 40, 10, 'لابتوب', 'D1', 'ديل رمادي', false],
+            [0, 9, 5, 7, 'جوال مع شاحن', '13', null, false],
+            [0, 9, 20, 2, 'جوال بدون شاحن', 'B2', null, false],
+            [0, 9, 20, 2, 'جوال مع شاحن', 'B3', 'شاومي', false],
+            [0, 9, 45, 13, 'باور', '15-2', null, true],
+            [0, 10, 0, 16, 'جوال مع شاحن', '8', null, false],
+            [0, 10, 15, 14, 'بطارية', 'D3', 'بطارية دراجة', false],
+            [0, 10, 30, 17, 'جوال بدون شاحن', 'C2', null, false],
+            [0, 10, 50, 19, 'جوال مع شاحن', '18', null, false],
+            [0, 11, 5, 11, 'جوال مع شاحن', '10', null, false],
+            [0, 11, 20, 15, 'باور', null, null, false],
+        ];
+
+        foreach ($devices as [$day, $hour, $minute, $index, $item, $socket, $note, $payNow]) {
+            $this->at($today->addDays($day)->setTime($hour, $minute));
+            $line = $this->line($item, 1, $item === 'بطارية' ? '4.00' : null);
+            $place->handle(fn () => $customers[$index], $line, $socket ? $sockets[$socket] : null, $note, $payNow, $this->owner, $this->token());
+        }
+
+        // Charged and unplugged, waiting for their owners. Two are one customer's.
+        foreach ([[4, 'جوال مع شاحن', '4'], [4, 'جوال مع شاحن', '5'], [4, 'باور', '7'], [9, 'جوال بدون شاحن', 'C4']] as [$index, $item, $socket]) {
+            $this->at($today->setTime(8, 55));
+            $device = $place->handle(fn () => $customers[$index], $this->line($item), $sockets[$socket], null, false, $this->worker, $this->token());
+            $this->at($today->setTime(12, 10));
+            $device->markReady();
+        }
+
+        // Collected and paid.
+        $this->at($today->setTime(8, 20));
+        $device = $place->handle(fn () => $customers[1], $this->line('جوال بدون شاحن'), $sockets['12'], null, false, $this->owner, $this->token());
+        $this->at($today->setTime(12, 45));
+        app(HandOverDevice::class)->handle($device, true, $this->owner, $this->token());
     }
 
     /**
