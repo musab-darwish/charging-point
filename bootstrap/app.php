@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CompressPage;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StayOnPage;
@@ -20,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '127.0.0.1');
 
         // On every response, error pages included (those match no route group).
-        $middleware->append(SecurityHeaders::class);
+        $middleware->append([SecurityHeaders::class, CompressPage::class]);
 
         $middleware->web(append: [
             EnsureUserIsActive::class,

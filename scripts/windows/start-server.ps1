@@ -7,6 +7,9 @@ param(
 $app = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $app
 
+# A code cache of its own, not shared with the other PHP projects here.
+$env:PHP_INI_SCAN_DIR = "$app\scripts\windows\php"
+
 # A few workers, so a slow request doesn't hold up the next one.
 $env:PHP_CLI_SERVER_WORKERS = '4'
 
