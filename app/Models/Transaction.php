@@ -156,6 +156,16 @@ class Transaction extends Model
     }
 
     /**
+     * Movements that still count: not cancelled, and not a cancellation.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCounted(Builder $query): void
+    {
+        $query->whereNull('reverses_id')->whereDoesntHave('reversal');
+    }
+
+    /**
      * Movements that happened on a given day (in the app's time zone).
      *
      * @param  Builder<self>  $query
