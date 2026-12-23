@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerSearchController;
 use App\Http\Controllers\DayController;
 use App\Http\Controllers\DebtorController;
+use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FreezeItemController;
 use App\Http\Controllers\OldDebtController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PriceItemController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReversalController;
+use App\Http\Controllers\SocketController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\TransferVerificationController;
 use App\Http\Controllers\UserController;
@@ -46,6 +48,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/freezer', [FreezeItemController::class, 'store'])->name('freezer.store');
     Route::post('/freezer/{freezeItem}/pickup', [FreezeItemController::class, 'pickUp'])->name('freezer.pickup');
     Route::delete('/freezer/{freezeItem}', [FreezeItemController::class, 'destroy'])->name('freezer.destroy');
+
+    Route::get('/sockets', [SocketController::class, 'index'])->name('sockets.index');
+    Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
+    Route::patch('/devices/{device}/move', [DeviceController::class, 'move'])->name('devices.move');
+    Route::patch('/devices/{device}/ready', [DeviceController::class, 'ready'])->name('devices.ready');
+    Route::post('/devices/{device}/pickup', [DeviceController::class, 'pickUp'])->name('devices.pickup');
+    Route::patch('/devices/{device}/put-back', [DeviceController::class, 'putBack'])->name('devices.put-back');
+
+    Route::middleware('can:draw-shop')->group(function () {
+        Route::get('/sockets/edit', [SocketController::class, 'edit'])->name('sockets.edit');
+        Route::put('/sockets', [SocketController::class, 'update'])->name('sockets.update');
+    });
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 

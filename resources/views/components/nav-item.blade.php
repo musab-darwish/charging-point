@@ -12,7 +12,7 @@
     {{ $attributes->class([
         'relative flex items-center transition duration-150',
         'h-11 gap-3 rounded-xl px-3 text-[15px]' => $side,
-        'h-full flex-col justify-center gap-1 pt-1 text-xs' => ! $side,
+        'h-full flex-col justify-center gap-1 pt-1 text-[11px] whitespace-nowrap' => ! $side,
         'bg-brand font-bold text-white' => $side && $active,
         'font-medium text-ink hover:bg-paper' => $side && ! $active && ! $soon,
         'font-bold text-brand' => ! $side && $active,

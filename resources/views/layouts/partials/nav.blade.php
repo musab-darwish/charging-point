@@ -7,6 +7,14 @@
 </x-nav-item>
 
 {{-- once(): the sidebar and the phone bar share one count --}}
+<x-nav-item :layout="$layout" :href="route('sockets.index')" :active="request()->routeIs('sockets.*')"
+    :count="once(fn () => \App\Models\Device::whereNull('picked_up_at')->count())">
+    <x-slot:icon>
+        <svg class="size-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5" /><path d="M5 8h14v4a7 7 0 0 1-14 0z" /><path d="M12 19v3" /></svg>
+    </x-slot:icon>
+    الأباريز
+</x-nav-item>
+
 <x-nav-item :layout="$layout" :href="route('freezer.index')" :active="request()->routeIs('freezer.*')"
     :count="once(fn () => \App\Models\FreezeItem::whereNull('picked_up_at')->count())">
     <x-slot:icon>
