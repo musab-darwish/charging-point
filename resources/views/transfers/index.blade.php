@@ -45,7 +45,7 @@
                 <p class="mt-1 text-ink-muted">ستظهر هنا كل حوالة تُسجَّل حتى يُتأكد من وصولها.</p>
             </div>
         @else
-            <div class="grid items-start gap-4 lg:grid-cols-2">
+            <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                 @foreach ($groups as $group)
                     <section class="animate-rise overflow-hidden rounded-2xl border border-rule bg-white" aria-label="حوالات {{ $group['account']?->name }}">
                         <header class="flex items-center gap-3 border-b border-rule bg-sheet/60 px-4 py-3.5 sm:px-5">

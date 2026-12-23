@@ -25,7 +25,7 @@
         </dl>
     @endif
 
-    <dl class="mt-4 grid gap-4 border-t border-dashed border-rule pt-4 sm:grid-cols-2">
+    <dl class="mt-4 grid grid-cols-1 gap-4 border-t border-dashed border-rule pt-4 sm:grid-cols-2">
         @foreach ($figures as [$name, $amount, $meaning])
             <div>
                 <dt class="text-sm font-bold text-ink-muted">{{ $name }}</dt>

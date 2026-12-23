@@ -14,7 +14,7 @@
             <p class="mt-2 text-ink-muted">أُضيف في {{ $customer->created_at->translatedFormat('j F Y') }}.</p>
         </header>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <form method="POST" action="{{ route('customers.update', $customer) }}" data-submit-lock class="rounded-2xl border border-rule bg-white p-5 sm:p-7">
                 @csrf
                 @method('PUT')

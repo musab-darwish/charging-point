@@ -14,11 +14,11 @@
             <p class="mt-2 text-ink-muted">أخ أو عامل يدخل إلى النظام ويسجّل الشغل.</p>
         </header>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <form method="POST" action="{{ route('users.store') }}" data-submit-lock class="rounded-2xl border border-rule bg-white p-5 sm:p-7">
                 @csrf
 
-                <div class="grid gap-5 md:grid-cols-2">
+                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <x-input name="name" label="الاسم" required autofocus autocomplete="off" hint="يظهر على الحركات التي يسجّلها." />
 
                     <x-input name="username" label="اسم المستخدم" required dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"

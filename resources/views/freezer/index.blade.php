@@ -61,7 +61,7 @@
                 </div>
             @else
                 {{-- One card per customer, their items one per row, each with its own day count and pickup --}}
-                <ul class="grid items-start gap-3 lg:grid-cols-2">
+                <ul class="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
                     @foreach ($groups as $customerItems)
                         @php
                             $customer = $customerItems->first()->customer;

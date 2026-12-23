@@ -31,7 +31,7 @@
             @endcan
         </header>
 
-        <div class="stagger grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div class="stagger grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             {{-- The total, ruled like the bottom line of the debt notebook --}}
             <section aria-labelledby="total-title" class="ledger-paper rounded-2xl border border-rule py-5 ps-14 pe-5">
                 <h2 id="total-title" class="text-sm font-bold text-ink-muted">مجموع الديون</h2>

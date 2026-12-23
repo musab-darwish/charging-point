@@ -51,7 +51,7 @@
                 <p class="mt-1 text-ink-muted">سجّل كل مصروف عند دفعه، ليظهر الربح في التقرير الشهري.</p>
             </div>
         @else
-            <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
                 <section aria-labelledby="expense-totals-title" class="animate-rise rounded-2xl border border-rule bg-white p-4 sm:p-5">
                     <h2 id="expense-totals-title" class="text-sm font-bold text-ink-muted">مجموع المصاريف</h2>
                     <p class="mt-1 text-3xl font-extrabold tabular-nums">{{ $totals->total }} <span class="text-base text-ink-muted">₪</span></p>

@@ -4,7 +4,7 @@
     $phoneError = $errors->first('phone_local') ?: $errors->first('phone_prefix');
 @endphp
 
-<div class="grid gap-5 md:grid-cols-2">
+<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
     <x-input name="name" label="الاسم" :value="$customer?->name ?? $name ?? null" required autofocus autocomplete="off"
         hint="الاسم أو اللقب الذي تعرفه به، مثل: أبو محمد الطويل." />
 

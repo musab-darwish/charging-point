@@ -2,7 +2,7 @@
 @php $selected = old('category', $item?->category ?? $category ?? 'charging'); @endphp
 
 <div class="space-y-6">
-    <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_13rem]">
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_13rem]">
         <x-input name="name" label="اسم الصنف" :value="$item?->name" required autofocus autocomplete="off"
             hint="كما سيظهر على الزر، مثل: جوال مع شاحن." />
 

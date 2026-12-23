@@ -68,7 +68,7 @@
                         </span>
                     </label>
 
-                    <div data-one-time-fields hidden class="mt-3 grid animate-rise gap-3 sm:grid-cols-2">
+                    <div data-one-time-fields hidden class="mt-3 grid grid-cols-1 animate-rise gap-3 sm:grid-cols-2">
                         <div>
                             <label for="one_time_name" class="mb-1.5 block text-sm font-bold">اسم الزبون</label>
                             <input id="one_time_name" name="one_time_name" type="text" maxlength="100" autocomplete="off"

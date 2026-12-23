@@ -97,7 +97,7 @@
                 </section>
             @endforeach
 
-            <div class="grid items-start gap-6 lg:grid-cols-2">
+            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 @foreach ($lists as [$key, $title, $devices, $about])
                     @continue($devices->isEmpty())
                     @php($owed = App\Support\DeviceDues::byCustomer($devices))

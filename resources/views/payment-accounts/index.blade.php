@@ -29,7 +29,7 @@
                 </a>
             </div>
         @else
-            <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 @foreach ($accounts as $account)
                     <li>
                         <a href="{{ route('payment-accounts.edit', $account) }}" @class([

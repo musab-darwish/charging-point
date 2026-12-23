@@ -14,7 +14,7 @@
             <p class="mt-2 text-ink-muted">يظهر الصنف زراً في شغل اليوم، وسعره يُملأ تلقائياً عند التسجيل.</p>
         </header>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <form method="POST" action="{{ route('prices.store') }}" data-submit-lock class="rounded-2xl border border-rule bg-white p-5 sm:p-7">
                 @csrf
 

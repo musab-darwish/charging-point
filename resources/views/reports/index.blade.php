@@ -107,7 +107,7 @@
         @if ($hasMovements)
             @include('reports.partials.days')
 
-            <div class="grid items-start gap-6 lg:grid-cols-2">
+            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 @include('reports.partials.categories')
                 @include('reports.partials.top-items')
             </div>

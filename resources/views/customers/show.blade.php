@@ -21,7 +21,7 @@
 
         @include('day.partials.errors')
 
-        <div class="stagger grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div class="stagger grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
             {{-- Who they are --}}
             <header class="flex flex-col rounded-2xl border border-rule bg-white p-4 sm:p-6">
                 <div class="flex items-center gap-3 sm:items-start sm:gap-4">

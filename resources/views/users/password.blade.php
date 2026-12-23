@@ -20,12 +20,12 @@
             </p>
         </header>
 
-        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <form method="POST" action="{{ route('users.password.update', $user) }}" data-submit-lock class="rounded-2xl border border-rule bg-white p-5 sm:p-7">
                 @csrf
                 @method('PUT')
 
-                <div class="grid gap-5 md:grid-cols-2">
+                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <x-input name="password" type="password" label="كلمة المرور الجديدة" required autofocus autocomplete="new-password" hint="8 أحرف على الأقل." />
 
                     <x-input name="password_confirmation" type="password" label="تأكيد كلمة المرور" required autocomplete="new-password" />

@@ -83,7 +83,7 @@
             <p data-error-for="transfer-account" @unless ($error('payment_account_id')) hidden @endunless class="mt-2 flex items-center gap-1.5 text-sm font-medium text-debit">{!! $errorIcon !!}<span data-error-text>{{ $error('payment_account_id') }}</span></p>
         </div>
 
-        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
                 <label for="transfer-date" class="mb-1.5 block text-sm font-bold">تاريخ الحوالة</label>
                 <input id="transfer-date" name="date" type="date" max="{{ today()->format('Y-m-d') }}" value="{{ $reopen ? old('date') : today()->format('Y-m-d') }}"
