@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A device a customer left to charge. It waits for a socket, charges on one,
@@ -77,12 +78,13 @@ class Device extends Model
     /**
      * Plug it into a socket, from another one or from a list.
      *
-     * @return bool false when another device is on that socket, or this one is gone
+     * @return bool false when another device or strip is on that socket, or this one is gone
      */
     public function plugInto(Socket $socket): bool
     {
         try {
-            return $this->whileInShop(['socket_id' => $socket->id, 'ready_at' => null]);
+            return DB::transaction(fn () => $socket->lockForDevice()
+                && $this->whileInShop(['socket_id' => $socket->id, 'ready_at' => null]));
         } catch (UniqueConstraintViolationException) {
             return false;
         }

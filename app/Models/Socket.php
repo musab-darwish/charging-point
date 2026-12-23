@@ -46,10 +46,42 @@ class Socket extends Model
     }
 
     /**
-     * The name written on it: B3, or 7 on a strip with no letter.
+     * The strip plugged into it, if any.
+     *
+     * @return HasOne<Strip, $this>
+     */
+    public function branch(): HasOne
+    {
+        return $this->hasOne(Strip::class, 'parent_socket_id');
+    }
+
+    /**
+     * Whether it feeds another strip, so no device goes on it.
+     */
+    public function isLink(): bool
+    {
+        return $this->branch !== null;
+    }
+
+    /**
+     * The name written on it: B3, 7 on a strip with no letter, or 15-2 on an
+     * adapter sitting on socket 15.
      */
     public function label(): string
     {
-        return $this->strip->prefix.$this->number;
+        return $this->strip->is_adapter
+            ? $this->strip->parentSocket->label().'-'.$this->number
+            : $this->strip->prefix.$this->number;
+    }
+
+    /**
+     * Inside a database transaction: hold the socket, and say whether a device
+     * may go on it. SaveShopMap holds the sockets too, so none becomes a link
+     * at the same moment.
+     */
+    public function lockForDevice(): bool
+    {
+        return static::whereKey($this->id)->lockForUpdate()->first() !== null
+            && Strip::where('parent_socket_id', $this->id)->lockForUpdate()->first() === null;
     }
 }

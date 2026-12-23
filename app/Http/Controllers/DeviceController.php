@@ -52,7 +52,7 @@ class DeviceController extends Controller
 
         return $device->plugInto($socket)
             ? $this->toMap('status', $this->describe($device).' على الإبريز '.$socket->label().'.')
-            : $this->toMap('error', 'لم يُنقل الجهاز: الإبريز '.$socket->label().' مشغول، أو سُلّم الجهاز لصاحبه.');
+            : $this->toMap('error', 'لم يُنقل الجهاز: الإبريز '.$socket->label().' غير متاح، أو سُلّم الجهاز لصاحبه.');
     }
 
     public function ready(Device $device): RedirectResponse

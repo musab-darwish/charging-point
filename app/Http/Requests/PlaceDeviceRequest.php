@@ -11,6 +11,7 @@ use App\Support\Numbers;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Leaving a device to charge: whose it is, which charging item, its price,
@@ -68,6 +69,20 @@ class PlaceDeviceRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:60'],
             'pay_now' => ['boolean'],
             'form_token' => ['required', 'uuid'],
+        ];
+    }
+
+    /**
+     * A socket feeding another strip takes no device.
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                if ($validator->errors()->isEmpty() && ! $this->alreadyPlaced() && $this->input('socket_id') && Socket::find($this->input('socket_id'))->isLink()) {
+                    $validator->errors()->add('socket_id', 'هذا الإبريز موصول به مشترك آخر. اختر إبريزاً فارغاً.');
+                }
+            },
         ];
     }
 

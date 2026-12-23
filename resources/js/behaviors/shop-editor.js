@@ -1,12 +1,13 @@
-import { latinDigits } from './forms';
+import { guardForm, latinDigits } from './forms';
 
 /** One cell, in rem (the canvas dots are drawn at the same step). */
 const CELL_REM = 3;
 
 /**
  * Drawing the shop. Every socket has its own cell, so a strip is dragged and
- * turned as one piece, or socket by socket into any shape. The drawing is
- * kept here and sent whole by «حفظ الرسم»; the server checks it again.
+ * turned as one piece, or socket by socket into any shape. A strip can branch
+ * off a socket of another one: by its cable, or as an adapter right on it,
+ * and is dragged along with it. The drawing is kept here and sent whole by «حفظ الرسم»; the server checks it again.
  */
 export function initShopEditor() {
     const root = document.querySelector('[data-shop-editor]');
@@ -32,6 +33,13 @@ export function initShopEditor() {
     let dirty = false;
     let across = 20;
     let down = 12;
+    let cellOf = new Map();
+
+    const cables = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    cables.setAttribute('class', 'pointer-events-none absolute inset-0 z-20 size-full fill-ink-muted stroke-ink-muted');
+    cables.setAttribute('stroke-width', '.06');
+    cables.setAttribute('stroke-linecap', 'round');
+    cables.setAttribute('aria-hidden', 'true');
 
     function addArea(name) {
         const added = { id: null, name, strips: [] };
@@ -52,7 +60,26 @@ export function initShopEditor() {
     };
 
     const cellSize = () => CELL_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const label = (of, one) => of.prefix + one.number;
+    const allStrips = () => map.flatMap((one) => one.strips);
+    const parentOf = (of) => {
+        const from = of.parent && allStrips().find((other) => other.key === of.parent.strip);
+
+        return from ? { strip: from, socket: from.sockets.find((one) => one.number === of.parent.number) } : null;
+    };
+
+    /** The name written on a socket: B3, 7 with no letter, or 15-2 on an adapter sitting on 15. */
+    const label = (of, one) => {
+        const parent = of.adapter ? parentOf(of) : null;
+
+        return parent ? `${label(parent.strip, parent.socket)}-${one.number}` : of.prefix + one.number;
+    };
+
+    const stripName = (of) => (of.adapter ? 'المثلث' : of.prefix ? `المشترك ${of.prefix}` : 'المشترك بدون حرف');
+    const branchOf = (of, one) => allStrips().find((other) => other.parent?.strip === of.key && other.parent.number === one.number);
+    /** A strip with everything branching off it, however deep. */
+    const family = (of) => [of, ...allStrips().filter((other) => other.parent?.strip === of.key).flatMap(family)];
+    /** What moves when this strip is dragged: its branches come along, in the same area. */
+    const movingWith = (of) => family(of).filter((one) => area.strips.includes(one)).flatMap((one) => one.sockets);
 
     /** Whether these cells are on the grid and free of every socket not being moved. */
     const fits = (cells, moving) => {
@@ -61,8 +88,15 @@ export function initShopEditor() {
         return cells.every(({ col, row }) => col >= 0 && row >= 0 && col < grid && row < grid && !taken.has(`${col},${row}`));
     };
 
+    /** Whether no other socket touches these cells. */
+    const apart = (cells) => {
+        const taken = new Set(area.strips.flatMap((other) => other.sockets.map((one) => `${one.col},${one.row}`)));
+
+        return cells.every(({ col, row }) => ![[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => taken.has(`${col + dx},${row + dy}`)));
+    };
+
     /** The nearest place these cells fit, looking further out each time; null when nowhere. */
-    const nearestFit = (cells, moving) => {
+    const nearestFit = (cells, moving, isGood = () => true) => {
         for (let away = 0; away < grid; away++) {
             for (let down = -away; down <= away; down++) {
                 for (let across = -away; across <= away; across++) {
@@ -72,7 +106,7 @@ export function initShopEditor() {
 
                     const moved = cells.map(({ col, row }) => ({ col: col + across, row: row + down }));
 
-                    if (fits(moved, moving)) {
+                    if (fits(moved, moving) && isGood(moved)) {
                         return moved;
                     }
                 }
@@ -90,6 +124,36 @@ export function initShopEditor() {
         single = single && strip !== null;
         render();
     };
+
+    /** The cables, from the edge of the feeding socket to the nearest one of its strip. `shift` follows a drag. */
+    function drawCables(moving = [], shift = { col: 0, row: 0 }) {
+        const at = (one) => (moving.includes(one) ? { col: one.col + shift.col, row: one.row + shift.row } : one);
+        const lines = area.strips.flatMap((of) => {
+            const parent = parentOf(of);
+
+            if (!parent || !area.strips.includes(parent.strip)) {
+                return [];
+            }
+
+            const from = at(parent.socket);
+            const away = (one) => (one.col - from.col) ** 2 + (one.row - from.row) ** 2;
+            const to = of.sockets.map(at).reduce((best, one) => (away(one) < away(best) ? one : best));
+            const [dx, dy] = [to.col - from.col, to.row - from.row];
+            const edge = 0.42 / Math.max(Math.abs(dx), Math.abs(dy), 1);
+            const [x, y] = [from.col + 0.5, from.row + 0.5];
+
+            // A long one bends, to pass beside the names of the sockets on its way.
+            const length = Math.hypot(dx, dy) || 1;
+            const bend = Math.max(Math.abs(dx), Math.abs(dy)) > 1 ? 0.75 / length : 0;
+            const path = `d="M${x + dx * edge} ${y + dy * edge}Q${x + dx / 2 + dy * bend} ${y + dy / 2 - dx * bend} ${x + dx * (1 - edge)} ${y + dy * (1 - edge)}" fill="none"`;
+
+            // A white edge, so it shows over the sockets it passes.
+            return `<path ${path} class="stroke-white" stroke-width=".14"/><path ${path}/><circle cx="${x + dx * edge}" cy="${y + dy * edge}" r=".07"/>`;
+        });
+
+        cables.setAttribute('viewBox', `0 0 ${across} ${down}`);
+        cables.innerHTML = lines.join('');
+    }
 
     function render() {
         // The areas
@@ -123,6 +187,22 @@ export function initShopEditor() {
             prefixField.value = strip.prefix;
         }
 
+        if (strip) {
+            const parent = parentOf(strip);
+            const fed = socket && branchOf(strip, socket);
+
+            prefixField.closest('label').hidden = strip.adapter;
+            find('unplug').hidden = !parent || strip.adapter;
+            find('branch-open').hidden = !socket || Boolean(fed);
+            find('branch-open').textContent = socket ? `توصيل بالإبريز ${label(strip, socket)}` : '';
+            find('strip-info').textContent = [
+                parent && (strip.adapter ? `مثلث على الإبريز ${label(parent.strip, parent.socket)}.` : `${stripName(strip)} موصول بالإبريز ${label(parent.strip, parent.socket)}.`),
+                fed && `الإبريز ${label(strip, socket)} موصول به ${stripName(fed)}، فلا يوضع عليه جهاز.`,
+            ]
+                .filter(Boolean)
+                .join(' ');
+        }
+
         // The drawing: always some empty room after the last socket. It only grows,
         // so the page doesn't jump when the lowest strip is moved up.
         const all = area.strips.flatMap((one) => one.sockets);
@@ -133,16 +213,19 @@ export function initShopEditor() {
 
         const focused = document.activeElement?.dataset?.cell;
 
+        cellOf = new Map();
         canvas.replaceChildren(
             ...area.strips.flatMap((of) =>
                 of.sockets.map((one) => {
                     const chosen = of === strip && (!single || one === socket);
                     const cell = document.createElement('button');
+                    const link = branchOf(of, one);
                     cell.type = 'button';
+                    cellOf.set(one, cell);
                     cell.dataset.cell = label(of, one);
                     cell.textContent = label(of, one);
-                    cell.className = `absolute flex touch-none cursor-grab items-center justify-center border-2 text-sm font-extrabold select-none ${
-                        chosen ? 'z-10 border-brand-deep bg-brand text-white' : of === strip ? 'border-brand bg-brand-soft' : 'border-rule-strong bg-paper'
+                    cell.className = `absolute flex touch-none cursor-grab items-center justify-center border-2 font-extrabold select-none ${label(of, one).length > 4 ? 'text-[11px]' : 'text-sm'} ${link ? 'border-dashed opacity-80' : ''} ${one === socket && !single ? 'outline-2 -outline-offset-6 outline-white' : ''} ${
+                        chosen ? `z-10 bg-brand text-white ${link ? 'border-white/70' : 'border-brand-deep'}` : of === strip ? 'border-brand bg-brand-soft' : 'border-rule-strong bg-paper'
                     }`;
                     Object.assign(cell.style, {
                         width: `${CELL_REM}rem`,
@@ -157,7 +240,9 @@ export function initShopEditor() {
                     return cell;
                 }),
             ),
+            cables,
         );
+        drawCables();
 
         if (focused) {
             [...canvas.children].find((cell) => cell.dataset.cell === focused)?.focus({ preventScroll: true });
@@ -172,8 +257,8 @@ export function initShopEditor() {
         event.preventDefault();
         select(of, one);
 
-        const moving = single ? [one] : of.sockets;
-        const cells = [...canvas.children].filter((cell) => moving.some((each) => label(of, each) === cell.dataset.cell));
+        const moving = single ? [one] : movingWith(of);
+        const cells = moving.map((each) => cellOf.get(each));
         const start = { x: event.clientX + scroller.scrollLeft, y: event.clientY + scroller.scrollTop };
         const size = cellSize();
         let target = null;
@@ -193,6 +278,7 @@ export function initShopEditor() {
                 cell.style.transform = `translate(${across * CELL_REM}rem, ${down * CELL_REM}rem)`;
                 cell.classList.toggle('opacity-40', !free);
             });
+            drawCables(moving, { col: across, row: down });
         };
 
         const drop = (up) => {
@@ -263,12 +349,17 @@ export function initShopEditor() {
                 return tools.remove();
             }
 
+            if (branchOf(strip, last)) {
+                return say(`الإبريز ${label(strip, last)} موصول به ${stripName(branchOf(strip, last))}. افصله أو احذفه أولاً.`);
+            }
+
             strip.sockets.pop();
+            socket = socket === last ? null : socket;
             changed();
         },
         single() {
             single = !single;
-            socket = single ? (socket ?? strip.sockets[0]) : null;
+            socket ??= strip.sockets[0];
             render();
         },
         remove() {
@@ -278,8 +369,15 @@ export function initShopEditor() {
                 return say(`على هذا المشترك أجهزة: ${busy.map((one) => label(strip, one)).join('، ')}. أفرغه قبل حذفه.`);
             }
 
+            const branches = family(strip).slice(1);
+
+            if (branches.length) {
+                return say(`موصول بهذا المشترك: ${branches.map(stripName).join('، ')}. افصله أو احذفه أولاً.`);
+            }
+
             area.strips = area.strips.filter((one) => one !== strip);
             strip = null;
+            socket = null;
             single = false;
             changed();
         },
@@ -297,7 +395,7 @@ export function initShopEditor() {
 
         event.preventDefault();
 
-        const moving = single ? [socket] : strip.sockets;
+        const moving = single ? [socket] : movingWith(strip);
         const cells = moving.map((one) => ({ col: one.col + step[0], row: one.row + step[1] }));
 
         if (fits(cells, moving)) {
@@ -312,7 +410,7 @@ export function initShopEditor() {
             return 'رمز المشترك من حرف إلى ثلاثة أحرف، بدون أرقام.';
         }
 
-        if (map.some((one) => one.strips.some((other) => other !== except && other.prefix === prefix))) {
+        if (allStrips().some((other) => other !== except && !other.adapter && other.prefix === prefix)) {
             return prefix ? `يوجد مشترك بالحرف ${prefix}. اختر حرفاً آخر.` : 'يوجد مشترك بدون حرف. أعطِ هذا حرفاً.';
         }
 
@@ -333,49 +431,155 @@ export function initShopEditor() {
         changed();
     });
 
+    /** The cells of a new strip of this shape, from its own corner. */
+    const cellsFor = (count, shape) => {
+        if (shape === 'triangle' && count === 3) {
+            return [[0, 0], [-1, 1], [1, 1]].map(([col, row]) => ({ col, row }));
+        }
+
+        // Longer than the grid: carry on in the next row or column.
+        const perLine = Math.min(shape === 'double' ? Math.ceil(count / 2) : count, grid - 2);
+
+        return Array.from({ length: count }, (_, index) => {
+            const [along, line] = [index % perLine, Math.floor(index / perLine)];
+
+            return shape === 'column' ? { col: line, row: along } : { col: along, row: line };
+        });
+    };
+
+    const countProblem = (count) => (Number.isInteger(count) && count >= 1 && count <= 60 ? null : 'عدد الأباريز من 1 إلى 60.');
+
+    const addStrip = (added, place) => {
+        strip = { id: null, key: crypto.randomUUID(), parent: null, adapter: false, prefix: '', ...added, sockets: place.map((cell, index) => ({ number: index + 1, ...cell })) };
+        area.strips.push(strip);
+        socket = null;
+        single = false;
+        changed();
+        cellOf.get(strip.sockets.at(-1)).scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    };
+
     find('add-strip').addEventListener('submit', (event) => {
         event.preventDefault();
 
         const prefix = find('new-prefix').value.trim().toUpperCase();
         const count = Number(latinDigits(find('new-count').value));
         const shape = find('new-shape').value;
-        const problem = prefixProblem(prefix);
+        const problem = prefixProblem(prefix) ?? countProblem(count);
 
         if (problem) {
             return say(problem);
         }
 
-        if (!Number.isInteger(count) || count < 1 || count > 60) {
-            return say('عدد الأباريز من 1 إلى 60.');
-        }
-
-        // Longer than the grid: carry on in the next row or column.
-        const perLine = Math.min(shape === 'double' ? Math.ceil(count / 2) : count, grid - 2);
-        const cells = Array.from({ length: count }, (_, index) => {
-            const [along, line] = [index % perLine, Math.floor(index / perLine)];
-
-            return shape === 'column' ? { col: line, row: along } : { col: along, row: line };
-        });
-
         // Under what is already drawn, one cell apart.
         const below = Math.max(0, ...area.strips.flatMap((one) => one.sockets.map((each) => each.row + 2)));
-        const place = nearestFit(cells.map(({ col, row }) => ({ col: col + 1, row: row + (below || 1) })), []);
+        const place = nearestFit(cellsFor(count, shape).map(({ col, row }) => ({ col: col + 1, row: row + (below || 1) })), []);
 
         if (!place) {
             return say('لا مكان لهذا المشترك هنا. أضف مكاناً جديداً.');
         }
 
-        strip = { id: null, prefix, sockets: place.map((cell, index) => ({ number: index + 1, ...cell })) };
-        area.strips.push(strip);
-        single = false;
         find('new-prefix').value = '';
-        changed();
-        [...canvas.children].at(-1).scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        addStrip({ prefix }, place);
     });
+
+    initBranchDialog();
+
+    /** What is plugged into the pressed socket: an adapter, a new strip by its cable, or one already drawn. */
+    function initBranchDialog() {
+        const dialog = find('branch-dialog');
+        const form = find('branch-form');
+        const field = (id) => form.querySelector(`#branch-${id}`);
+        const kinds = [...form.querySelectorAll('[name="branch-kind"]')];
+        const kind = () => kinds.find((one) => one.checked).value;
+
+        const show = () => {
+            form.querySelectorAll('[data-for-kind]').forEach((part) => (part.hidden = !part.dataset.forKind.split(' ').includes(kind())));
+        };
+
+        find('branch-open').addEventListener('click', () => {
+            if (socket.busy) {
+                return say(`على الإبريز ${label(strip, socket)} جهاز. أفرغه قبل التوصيل به.`);
+            }
+
+            // Not itself, nor a strip it is fed from: the cables would go in a circle.
+            const free = allStrips().filter((one) => !one.parent && !one.adapter && !family(one).includes(strip));
+            field('strip').replaceChildren(...free.map((one) => new Option(stripName(one), one.key)));
+            kinds.find((one) => one.value === 'drawn').closest('label').hidden = free.length === 0;
+            kinds[0].checked = true;
+            field('prefix').value = '';
+            field('count').value = 3;
+            find('branch-where').textContent = `بالإبريز ${label(strip, socket)}`;
+            show();
+            dialog.showModal();
+        });
+
+        kinds.forEach((one) =>
+            one.addEventListener('change', () => {
+                field('count').value = kind() === 'adapter' ? 3 : 6;
+                show();
+            }),
+        );
+
+        guardForm(form, () => {
+            const problem = kind() === 'cable' ? (field('prefix').value.trim() === '' ? 'اكتب حرف المشترك، مثل B.' : prefixProblem(field('prefix').value.trim().toUpperCase())) : null;
+
+            if (problem) {
+                return { id: 'branch-prefix', message: problem };
+            }
+
+            const wrongCount = kind() !== 'drawn' && countProblem(Number(latinDigits(field('count').value)));
+
+            return wrongCount ? { id: 'branch-count', message: wrongCount } : null;
+        });
+
+        form.addEventListener('submit', (event) => {
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const parent = { strip: strip.key, number: socket.number };
+
+            if (kind() === 'drawn') {
+                strip = allStrips().find((one) => one.key === field('strip').value);
+                strip.parent = parent;
+                area = map.find((one) => one.strips.includes(strip));
+                socket = null;
+                single = false;
+                dialog.close();
+                return changed();
+            }
+
+            const adapter = kind() === 'adapter';
+            const count = Number(latinDigits(field('count').value));
+            // An adapter right under its socket; a cable leaves a gap.
+            const cells = cellsFor(count, adapter ? 'triangle' : field('shape').value);
+            const wanted = cells.map(({ col, row }) => ({ col: col + socket.col, row: row + socket.row + (adapter ? 1 : 2) }));
+            const place = (adapter ? null : nearestFit(wanted, [], apart)) ?? nearestFit(wanted, []);
+
+            dialog.close();
+
+            if (!place) {
+                return say('لا مكان لهذا المشترك هنا. أبعد ما حوله أولاً.');
+            }
+
+            addStrip({ parent, adapter, prefix: adapter ? '' : field('prefix').value.trim().toUpperCase() }, place);
+        });
+
+        find('branch-close').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
+
+        find('unplug').addEventListener('click', () => {
+            strip.parent = null;
+            changed();
+        });
+    }
 
     find('add-area').addEventListener('click', () => {
         area = addArea(`مكان ${map.length + 1}`);
         strip = null;
+        socket = null;
         changed();
         areaName.focus();
         areaName.select();
@@ -394,6 +598,7 @@ export function initShopEditor() {
         map.splice(map.indexOf(area), 1);
         area = map[0] ?? addArea('الطابق الأول');
         strip = null;
+        socket = null;
         changed();
     });
 

@@ -132,7 +132,87 @@ test('the drawing keeps a socket that holds a device', function () {
     leaveDevice(['socket_id' => Socket::where('number', 3)->sole()->id]);
     $id = Area::first()->strips()->sole()->id;
 
-    saveMap(strip('B', 2, id: $id))->assertSessionHas('error', 'لا يمكن حذف إبريز عليه جهاز: B3. أفرغه أولاً.');
+    saveMap(strip('B', 2, id: $id))->assertSessionHas('error', 'على هذه الأباريز أجهزة: B3. أفرغها قبل حذفها أو وصل مشترك بها.');
 
     expect(Socket::count())->toBe(3);
 });
+
+/** Strips in one drawing, by key: a branch says which strip and socket it is plugged into. */
+function branch(string $key, ?array $parent, int $count, int $row, string $prefix = '', bool $adapter = false, ?int $id = null): array
+{
+    return [...strip($prefix, $count, $row, $id), 'key' => $key, 'parent' => $parent ? ['strip' => $parent[0], 'number' => $parent[1]] : null, 'adapter' => $adapter];
+}
+
+/** 1 to 20; A plugged into 20 by its cable, C into A5, and a triple adapter on 15. */
+function branchedShop(): array
+{
+    return [
+        branch('main', null, 20, 0),
+        branch('a', ['main', 20], 6, 2, 'A'),
+        branch('c', ['a', 5], 4, 4, 'C'),
+        branch('t', ['main', 15], 3, 6, adapter: true),
+    ];
+}
+
+function socketNamed(string $label): Socket
+{
+    return Socket::all()->first(fn (Socket $socket) => $socket->label() === $label);
+}
+
+test('strips branch off sockets, by cable or as an adapter', function () {
+    saveMap(...branchedShop())->assertSessionHasNoErrors()->assertRedirect(route('sockets.index'));
+
+    expect(socketNamed('15-3')->strip->parentSocket->label())->toBe('15')
+        ->and(socketNamed('C1')->strip->parentSocket->label())->toBe('A5');
+
+    // 33 sockets, three of them feeding strips.
+    $this->get(route('sockets.index'))->assertOk()
+        ->assertViewHas('socketCount', 30)
+        ->assertSee('15-3: فارغ')->assertSee('C4: فارغ')
+        ->assertDontSee('aria-label="A5: فارغ"', false);
+});
+
+test('saving the same drawing again keeps every cable', function () {
+    saveMap(...branchedShop());
+    $before = Socket::orderBy('id')->get()->map->label()->all();
+    $map = $this->get(route('sockets.edit'))->viewData('map');
+
+    $this->put(route('sockets.update'), ['map' => json_encode($map)])->assertSessionHasNoErrors();
+
+    expect(Socket::orderBy('id')->get()->map->label()->all())->toBe($before);
+});
+
+test('a socket feeding a strip takes no device', function () {
+    saveMap(...branchedShop());
+
+    leaveDevice(['socket_id' => socketNamed('15')->id])->assertSessionHasErrors('socket_id');
+    leaveDevice(['socket_id' => socketNamed('15-2')->id])->assertSessionHas('status', 'باور باسم محمد النجار على الإبريز 15-2، وسُجّل 3.00 ₪ على حسابه.');
+
+    $this->patch(route('devices.move', Device::sole()), ['socket_id' => socketNamed('20')->id])->assertSessionHas('error');
+
+    expect(Device::sole()->socket->label())->toBe('15-2');
+});
+
+test('a socket with a device on it feeds no strip', function () {
+    saveMap(branch('main', null, 3, 0));
+    leaveDevice(['socket_id' => socketNamed('2')->id]);
+    $id = Area::first()->strips()->sole()->id;
+
+    saveMap(branch('main', null, 3, 0, id: $id), branch('t', ['main', 2], 3, 2, adapter: true))
+        ->assertSessionHas('error', 'على هذه الأباريز أجهزة: 2. أفرغها قبل حذفها أو وصل مشترك بها.');
+
+    expect(Socket::count())->toBe(3);
+});
+
+test('impossible cables are refused', function (Closure $strips) {
+    saveMap(...$strips())->assertSessionHasErrors('map');
+
+    expect(Socket::count())->toBe(0);
+})->with([
+    'two strips in one socket' => [fn () => [branch('m', null, 3, 0), branch('a', ['m', 1], 2, 2, 'A'), branch('b', ['m', 1], 2, 4, 'B')]],
+    'a socket that is not there' => [fn () => [branch('m', null, 3, 0), branch('a', ['m', 9], 2, 2, 'A')]],
+    'a strip that is not there' => [fn () => [branch('a', ['gone', 1], 2, 2, 'A')]],
+    'a strip into itself' => [fn () => [branch('a', ['a', 1], 2, 2, 'A')]],
+    'a circle' => [fn () => [branch('a', ['b', 1], 2, 0, 'A'), branch('b', ['a', 1], 2, 2, 'B')]],
+    'an adapter on nothing' => [fn () => [branch('t', null, 3, 0, adapter: true)]],
+]);

@@ -23,12 +23,16 @@ class PlaceDevice
     /**
      * @param  Closure(): Customer  $customer  found or added inside the same database transaction
      * @param  array{price_item_id: int|null, category: string, description: string, quantity: int, unit_price: string}  $item
-     * @return Device|null null when another device is on that socket
+     * @return Device|null null when another device or strip is on that socket
      */
     public function handle(Closure $customer, array $item, ?Socket $socket, ?string $note, bool $payNow, User $user, string $formToken): ?Device
     {
         try {
             return DB::transaction(function () use ($customer, $item, $socket, $note, $payNow, $user, $formToken) {
+                if ($socket && ! $socket->lockForDevice()) {
+                    return null;
+                }
+
                 $owner = $customer();
                 $now = now();
 
