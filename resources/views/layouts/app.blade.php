@@ -8,9 +8,10 @@
     <head>
         @include('layouts.partials.head')
     </head>
-    <body class="min-h-dvh bg-sheet text-ink antialiased">
+    <body data-today="{{ today()->format('Y-m-d') }}" class="min-h-dvh bg-sheet text-ink antialiased">
         <x-flash />
         <x-confirm-dialog />
+        <x-connection-dialog />
 
         <div class="lg:flex">
             {{-- Sidebar (laptop) --}}

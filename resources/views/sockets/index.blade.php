@@ -32,7 +32,7 @@
 @endphp
 
 @section('content')
-    <div class="space-y-6" data-shop-map>
+    <div class="space-y-6" data-shop-map data-live>
         <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-3xl font-extrabold">الأباريز</h1>
@@ -174,7 +174,7 @@
                         @foreach ($pickedUp as $device)
                             <li class="flex items-center gap-3 px-4 py-2 sm:px-5">
                                 <p class="min-w-0 flex-1 truncate"><b>{{ $device->customer->name }}</b> <span class="text-sm text-ink-muted">{{ $device->label() }} · {{ $device->picked_up_at->format('H:i') }}</span></p>
-                                <form method="POST" action="{{ route('devices.put-back', $device) }}" data-submit-lock data-stay>
+                                <form method="POST" action="{{ route('devices.put-back', $device) }}" data-submit-lock data-stay data-safe-again>
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="h-11 rounded-lg px-3 text-sm font-bold text-ink-muted transition hover:bg-paper hover:text-ink">لم يُستلم</button>
@@ -187,7 +187,7 @@
 
             {{-- Choosing the socket a device goes to --}}
             <div data-move-bar hidden class="fixed inset-x-0 bottom-20 z-30 px-4 lg:bottom-6">
-                <form method="POST" data-move-form data-submit-lock data-stay class="mx-auto flex max-w-lg animate-rise items-center gap-3 rounded-2xl bg-credit py-2 ps-5 pe-2 text-white shadow-lg shadow-ink/20">
+                <form method="POST" data-move-form data-submit-lock data-stay data-safe-again class="mx-auto flex max-w-lg animate-rise items-center gap-3 rounded-2xl bg-credit py-2 ps-5 pe-2 text-white shadow-lg shadow-ink/20">
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="socket_id" data-move-socket>

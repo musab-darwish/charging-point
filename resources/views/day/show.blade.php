@@ -3,7 +3,7 @@
 @section('title', $sheet->day->isToday() ? 'شغل اليوم' : 'شغل '.$sheet->day->translatedFormat('j F'))
 
 @section('content')
-    <div class="space-y-6">
+    <div class="space-y-6" data-live>
         @include('day.partials.header')
 
         @include('passkeys.partials.offer')

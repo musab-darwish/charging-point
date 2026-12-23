@@ -16,7 +16,7 @@
                 <h1 class="text-3xl font-extrabold">رسم المحل</h1>
                 <p class="mt-1 text-ink-muted">أضف المشتركات، ثم اسحبها ولفّها حتى يشبه الرسم محلك.</p>
             </div>
-            <form method="POST" action="{{ route('sockets.update') }}" data-save-map data-submit-lock class="flex gap-3">
+            <form method="POST" action="{{ route('sockets.update') }}" data-save-map data-submit-lock data-stay data-safe-again class="flex gap-3">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="map">

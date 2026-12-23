@@ -36,7 +36,7 @@
 
         <div class="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">
             {{-- One line of the notebook --}}
-            <form method="POST" action="{{ route('old-debts.store') }}" data-submit-lock data-old-debt-form data-old='{{ json_encode($old) }}'
+            <form method="POST" action="{{ route('old-debts.store') }}" data-submit-lock data-stay data-old-debt-form data-old='{{ json_encode($old) }}'
                 class="animate-rise rounded-2xl border border-rule bg-white p-5 sm:p-6 lg:sticky lg:top-6">
                 @csrf
                 <input type="hidden" name="form_token" value="{{ $formToken }}">

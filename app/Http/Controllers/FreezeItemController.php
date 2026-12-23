@@ -8,6 +8,7 @@ use App\Http\Requests\PickUpFreezeItemRequest;
 use App\Http\Requests\StoreFreezeItemRequest;
 use App\Models\Customer;
 use App\Models\FreezeItem;
+use App\Support\RepeatGuard;
 use App\Support\WorkDay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,10 @@ class FreezeItemController extends Controller
     {
         $item = DB::transaction(function () use ($request, $storeItem) {
             $customer = $request->customer() ?? Customer::create(['name' => $request->validated('new_customer_name')]);
+
+            if (! $customer->wasRecentlyCreated && ! $request->boolean('confirm_repeat')) {
+                RepeatGuard::freezeItem($customer, $request->validated('description'), $request->validated('form_token'));
+            }
 
             return $storeItem->handle(
                 $customer,

@@ -72,7 +72,8 @@ class DeviceController extends Controller
         $paid = $handOver->handle($device, $request->boolean('pay_now'), $request->user(), $request->input('form_token'));
 
         if ($paid === null) {
-            return $this->toMap('error', 'سُلّم هذا الجهاز من قبل.');
+            // Pressed twice, sent again after losing the connection, or done on another phone: it is done.
+            return $this->toMap('status', 'سُلّم هذا الجهاز من قبل، ولم يُسجَّل شيء جديد.');
         }
 
         return $this->toMap('status', 'سُلّم '.$this->describe($device).(bccomp($paid, '0', 2) > 0 ? '، ودفع '.$paid.' ₪.' : '.'));

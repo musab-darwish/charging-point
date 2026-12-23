@@ -10,7 +10,7 @@
 <dialog id="freezer-store" aria-labelledby="freezer-store-title"
     data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'description', 'quantity', 'stored_on']) ? 'true' : 'false' }}"
     class="m-auto w-[min(100%-2rem,30rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45">
-    <form method="POST" action="{{ route('freezer.store') }}" data-submit-lock data-freezer-store-form data-old='{{ json_encode($old) }}'
+    <form method="POST" action="{{ route('freezer.store') }}" data-submit-lock data-stay data-freezer-store-form data-old='{{ json_encode($old) }}'
         class="max-h-[calc(100dvh-2rem)] animate-drop overflow-y-auto rounded-3xl border border-rule bg-white p-6 shadow-2xl shadow-ink/25 sm:p-7">
         @csrf
         <input type="hidden" name="form_token" value="{{ $storeToken }}">

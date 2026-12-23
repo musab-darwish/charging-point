@@ -3,7 +3,7 @@
 <dialog id="reverse-dialog" aria-labelledby="reverse-dialog-title"
     data-reopen="{{ $errors->has('reason') ? old('reverse_for') : '' }}"
     class="m-auto w-[min(100%-2rem,28rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45">
-    <form method="POST" data-submit-lock data-reverse-form
+    <form method="POST" data-submit-lock data-stay data-reverse-form
         class="max-h-[calc(100dvh-2rem)] animate-drop overflow-y-auto rounded-3xl border border-rule bg-white p-6 shadow-2xl shadow-ink/25 sm:p-7">
         @csrf
         <input type="hidden" name="form_token" value="{{ $reverseToken }}">

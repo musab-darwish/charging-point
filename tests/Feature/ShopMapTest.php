@@ -119,7 +119,7 @@ test('from the socket to its owner, paid', function () {
 
     $pickUp = ['pay_now' => '1', 'form_token' => (string) Str::uuid()];
     $this->post(route('devices.pickup', $device), $pickUp)->assertSessionHas('status', 'سُلّم باور باسم محمد النجار، ودفع 3.00 ₪.');
-    $this->post(route('devices.pickup', $device), $pickUp)->assertSessionHas('error');
+    $this->post(route('devices.pickup', $device), $pickUp)->assertSessionHas('status', 'سُلّم هذا الجهاز من قبل، ولم يُسجَّل شيء جديد.');
     expect($device->customer->balance())->toBe('0.00')->and(Transaction::count())->toBe(2);
 
     $this->get(route('sockets.index'))->assertOk()->assertSee('استُلمت اليوم (1)');

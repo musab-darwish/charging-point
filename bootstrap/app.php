@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StayOnPage;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,4 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        // Two phones adding the same name at once: the database lets one in.
+        $exceptions->render(fn (UniqueConstraintViolationException $exception, Request $request) => $request->isMethodSafe()
+            ? null
+            : back()->withInput()->with('error', 'لم يُحفظ شيء: سُجّل الاسم نفسه الآن من جهاز آخر. أعد المحاولة واختره من البحث.'));
     })->create();

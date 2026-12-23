@@ -6,6 +6,7 @@ import { initDayNav } from './behaviors/day-nav';
 import { initFlashMessages } from './behaviors/flash';
 import { initFreezer } from './behaviors/freezer';
 import { initListFilters } from './behaviors/list-filter';
+import { initLivePage } from './behaviors/live-page';
 import { initLiveSearch } from './behaviors/live-search';
 import { initMenus } from './behaviors/menus';
 import { initOldDebts } from './behaviors/old-debts';
@@ -28,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initPasswordToggles();
     initFlashMessages();
     initMenus();
+    initLivePage();
     initLiveSearch();
     initWorkEntry();
     initPaymentDialog();

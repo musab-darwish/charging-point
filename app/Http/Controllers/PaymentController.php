@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Actions\RecordPayment;
 use App\Http\Requests\PaymentRequest;
+use App\Support\RepeatGuard;
 use App\Support\WorkDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
@@ -21,16 +23,22 @@ class PaymentController extends Controller
         $account = $request->account();
         $confirmed = $request->confirmedByOwner();
 
-        $recorded = $recordPayment->handle(
-            $customer,
-            $request->amount(),
-            WorkDay::momentOn($day),
-            $request->user(),
-            $request->validated('form_token'),
-            $account,
-            $request->validated('reference'),
-            $confirmed,
-        );
+        $recorded = DB::transaction(function () use ($request, $recordPayment, $day, $customer, $account, $confirmed) {
+            if (! $request->boolean('confirm_repeat')) {
+                RepeatGuard::payment($customer, $request->amount(), $day, $request->validated('form_token'));
+            }
+
+            return $recordPayment->handle(
+                $customer,
+                $request->amount(),
+                WorkDay::momentOn($day),
+                $request->user(),
+                $request->validated('form_token'),
+                $account,
+                $request->validated('reference'),
+                $confirmed,
+            );
+        });
 
         $back = $request->backToTransfers()
             ? redirect()->route('transfers.index')

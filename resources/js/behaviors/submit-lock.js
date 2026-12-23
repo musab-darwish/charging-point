@@ -28,12 +28,18 @@ export function initSubmitLocks() {
         }
 
         document.querySelectorAll('form[data-submit-lock]').forEach((form) => {
-            delete form.dataset.submitting;
-
-            form.querySelectorAll('button[type="submit"]').forEach((button) => {
-                button.removeAttribute('aria-busy');
-                button.removeAttribute('aria-disabled');
-            });
+            unlockForm(form);
         });
+    });
+}
+
+/** Let a form be sent again. */
+export function unlockForm(form) {
+    delete form.dataset.submitting;
+    delete form.dataset.confirmed;
+
+    form.querySelectorAll('button[type="submit"]').forEach((button) => {
+        button.removeAttribute('aria-busy');
+        button.removeAttribute('aria-disabled');
     });
 }

@@ -6,6 +6,7 @@ use App\Actions\AddOneTimeCustomer;
 use App\Actions\RecordWork;
 use App\Http\Requests\RecordWorkRequest;
 use App\Models\Customer;
+use App\Support\RepeatGuard;
 use App\Support\WorkDay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,11 @@ class WorkController extends Controller
                 $request->isOneTime() => $addOneTime->handle($request->validated('one_time_name'), $request->oneTimePhone(), $day),
                 default => $request->customer() ?? Customer::create(['name' => $request->validated('new_customer_name')]),
             };
+
+            // The walk-in is many people: the same drink twice is two sales.
+            if (! $customer->wasRecentlyCreated && ! $customer->is_walk_in && ! $request->boolean('confirm_repeat')) {
+                RepeatGuard::work($customer, $request->items(), $day, $request->validated('form_token'));
+            }
 
             $recorded = $recordWork->handle(
                 $customer,

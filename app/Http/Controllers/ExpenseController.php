@@ -6,6 +6,7 @@ use App\Http\Requests\ExpenseRequest;
 use App\Http\Requests\ReverseTransactionRequest;
 use App\Models\Expense;
 use App\Support\ExpenseTotals;
+use App\Support\RepeatGuard;
 use App\Support\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -44,6 +45,10 @@ class ExpenseController extends Controller
     public function store(ExpenseRequest $request): RedirectResponse
     {
         $day = CarbonImmutable::parse($request->validated('date'));
+
+        if (! $request->boolean('confirm_repeat')) {
+            RepeatGuard::expense($request->validated('category'), $request->validated('amount'), $day, $request->validated('form_token'));
+        }
 
         try {
             $expense = Expense::create([
