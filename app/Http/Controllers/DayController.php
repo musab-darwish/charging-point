@@ -56,6 +56,7 @@ class DayController extends Controller
             'priceGroups' => PriceItem::active()->ordered()->get()->groupBy('category'),
             'walkIn' => Customer::walkIn(),
             'workToken' => (string) Str::uuid(),
+            'saleToken' => (string) Str::uuid(),
             'paymentToken' => (string) Str::uuid(),
             'reverseToken' => (string) Str::uuid(),
             'paymentAccounts' => PaymentAccount::active()->ordered()->get(),

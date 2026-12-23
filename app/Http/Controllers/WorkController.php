@@ -66,8 +66,26 @@ class WorkController extends Controller
             return WorkDay::redirectBack($day, $request->validated('back_to_customer'))->with('status', 'هذا الشغل مسجّل من قبل.');
         }
 
+        if ($customer->is_walk_in) {
+            return WorkDay::redirect($day)->with('status', $this->sold($request->items()));
+        }
+
         return WorkDay::redirectBack($day, $request->validated('back_to_customer'))->with('status', $request->boolean('pay_now')
             ? 'تم تسجيل شغل '.$customer->name.' واصلاً.'
             : 'تم تسجيل شغل '.$customer->name.' على حسابه.')->with('place', $customer->id);
+    }
+
+    /**
+     * What was just sold and for how much, to check against the cash in hand:
+     * «بيع: شراب ×2 + بكيت مي، 3.00 ₪ نقداً.»
+     *
+     * @param  list<array{description: string, quantity: int, unit_price: string}>  $items
+     */
+    private function sold(array $items): string
+    {
+        $names = collect($items)->map(fn (array $item) => $item['description'].($item['quantity'] > 1 ? ' ×'.$item['quantity'] : ''));
+        $total = collect($items)->reduce(fn (string $sum, array $item) => bcadd($sum, bcmul($item['unit_price'], (string) $item['quantity'], 2), 2), '0.00');
+
+        return 'بيع: '.$names->implode(' + ').'، '.$total.' ₪ نقداً.';
     }
 }

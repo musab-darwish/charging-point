@@ -16,6 +16,7 @@ import { initPaymentDialog } from './behaviors/payment-dialog';
 import { initRecordExpense } from './behaviors/record-expense';
 import { initRecordTransfer } from './behaviors/record-transfer';
 import { initReversal } from './behaviors/reversal';
+import { initQuickSale } from './behaviors/quick-sale';
 import { initShopEditor } from './behaviors/shop-editor';
 import { initMapZoom } from './behaviors/map-zoom';
 import { initShopMap } from './behaviors/shop-map';
@@ -34,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initLivePage();
     initLiveSearch();
     initWorkEntry();
+    initQuickSale();
     initPaymentDialog();
     initRecordTransfer();
     initRecordExpense();

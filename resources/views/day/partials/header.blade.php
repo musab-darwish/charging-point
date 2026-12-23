@@ -5,19 +5,24 @@
 @endphp
 
 <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div>
+    <div class="lg:shrink-0">
         <p class="text-sm font-bold {{ $day->isToday() ? 'text-brand' : 'text-ink-muted' }}">
             {{ $day->isToday() ? 'اليوم' : ($day->isYesterday() ? 'أمس' : 'يوم سابق') }}
         </p>
         <h1 class="mt-0.5 text-3xl font-extrabold">{{ $day->translatedFormat('l، j F Y') }}</h1>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
     {{-- The "+" key opens it too; the tooltip says so, so the button shows a single "+" --}}
     <button type="button" data-open-entry title="تسجيل شغل (أو اضغط + على لوحة المفاتيح)" aria-keyshortcuts="+"
         class="hidden h-12 items-center gap-2 rounded-xl bg-brand px-5 text-lg font-bold text-white shadow-lg shadow-brand/20 transition duration-150 hover:bg-brand-deep active:scale-[.97] lg:inline-flex">
         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         تسجيل شغل
+    </button>
+    <button type="button" data-open-quick-sale
+        class="hidden h-12 items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 text-lg font-bold text-brand transition duration-150 hover:bg-brand-soft active:scale-[.97] lg:inline-flex">
+        <x-category-icon category="drink" class="size-5" />
+        بيع سريع
     </button>
 
     <nav aria-label="التنقل بين الأيام" class="flex items-center gap-2">

@@ -56,7 +56,13 @@
             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             تسجيل شغل
         </button>
+        <button type="button" data-open-quick-sale
+            class="fixed bottom-22 start-4 z-30 inline-flex h-14 items-center gap-2 rounded-2xl border-2 border-brand bg-white px-4 text-lg font-bold text-brand shadow-xl shadow-ink/15 transition active:scale-[.97] lg:hidden">
+            <x-category-icon category="drink" class="size-6" />
+            بيع سريع
+        </button>
 
+        @include('day.partials.quick-sale-dialog', ['day' => $sheet->day])
         @include('day.partials.payment-dialog', ['day' => $sheet->day])
         @include('day.partials.reverse-dialog')
         @includeWhen($shopMap, 'day.partials.sockets-dialog')
