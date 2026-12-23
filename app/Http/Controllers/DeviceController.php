@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AddOneTimeCustomer;
+use App\Actions\AssignSockets;
 use App\Actions\HandOverDevice;
 use App\Actions\PlaceDevice;
 use App\Http\Requests\PlaceDeviceRequest;
+use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Socket;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +44,28 @@ class DeviceController extends Controller
         return $this->toMap('status', $this->describe($device)
             .($socket ? ' على الإبريز '.$socket->label() : ' ينتظر إبريزاً')
             .($request->validated('pay_now') ? '، واصل.' : '، وسُجّل '.$device->transaction->amount.' ₪ على حسابه.'));
+    }
+
+    /**
+     * The sockets chosen right after recording work, or later from the
+     * customer's card on the day page.
+     */
+    public function assign(Request $request, Customer $customer, AssignSockets $assign): RedirectResponse
+    {
+        $request->validate([
+            'placements' => ['required', 'array', 'min:1', 'max:99'],
+            'placements.*.transaction_id' => ['required', 'integer'],
+            'placements.*.socket_id' => ['required', 'integer', 'distinct'],
+        ]);
+
+        ['placed' => $placed, 'refused' => $refused] = $assign->handle($customer, $request->input('placements'), $request->user());
+
+        if ($refused) {
+            return redirect()->route('day.today')->with('place', $customer->id)
+                ->with('error', 'لم يوضع شيء على '.implode('، ', $refused).': الإبريز مشغول الآن، أو حُدّد مكان الجهاز من قبل.');
+        }
+
+        return redirect()->route('day.today')->with('status', 'أجهزة '.$customer->name.' على: '.implode('، ', $placed).'.');
     }
 
     public function move(Request $request, Device $device): RedirectResponse

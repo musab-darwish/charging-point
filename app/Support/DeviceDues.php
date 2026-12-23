@@ -39,7 +39,7 @@ final class DeviceDues
 
         return $devices->mapWithKeys(function (Device $device) use ($balances, $days) {
             $day = $device->customer_id.' '.$device->transaction->occurred_at->format('Y-m-d');
-            $due = min((float) $device->transaction->amount, (float) ($days[$day] ?? 0), (float) ($balances[$device->customer_id] ?? 0));
+            $due = min((float) $device->price(), (float) ($days[$day] ?? 0), (float) ($balances[$device->customer_id] ?? 0));
 
             return [$device->id => number_format(max(0, $due), 2, '.', '')];
         });

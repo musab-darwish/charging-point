@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Device;
 use App\Models\PaymentAccount;
 use App\Models\PriceItem;
+use App\Models\Socket;
 use App\Support\DaySheet;
+use App\Support\ShopMap;
+use App\Support\UnplacedDevices;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
@@ -39,8 +43,16 @@ class DayController extends Controller
 
     private function render(CarbonImmutable $day): View
     {
+        $sheet = new DaySheet($day);
+
+        // Devices are put on the map on the day they came, once the shop is drawn.
+        $unplaced = $day->isToday() && Socket::exists() ? UnplacedDevices::on($sheet) : collect();
+
         return view('day.show', [
-            'sheet' => new DaySheet($day),
+            'sheet' => $sheet,
+            'unplaced' => $unplaced,
+            'shopMap' => $unplaced->isNotEmpty() ? new ShopMap : null,
+            'onSockets' => $unplaced->isNotEmpty() ? Device::whereNotNull('socket_id')->with('customer')->get()->keyBy('socket_id') : collect(),
             'priceGroups' => PriceItem::active()->ordered()->get()->groupBy('category'),
             'walkIn' => Customer::walkIn(),
             'workToken' => (string) Str::uuid(),

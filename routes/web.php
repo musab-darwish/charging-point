@@ -51,6 +51,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/sockets', [SocketController::class, 'index'])->name('sockets.index');
     Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
+    Route::post('/customers/{customer}/sockets', [DeviceController::class, 'assign'])->name('devices.assign');
     Route::patch('/devices/{device}/move', [DeviceController::class, 'move'])->name('devices.move');
     Route::patch('/devices/{device}/ready', [DeviceController::class, 'ready'])->name('devices.ready');
     Route::post('/devices/{device}/pickup', [DeviceController::class, 'pickUp'])->name('devices.pickup');

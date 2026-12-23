@@ -17,7 +17,7 @@
         'place' => $device->socket?->label(),
         'state' => $device->socket ? 'على الإبريز '.$device->socket->label() : ($device->ready_at ? 'جاهز للاستلام' : 'ينتظر إبريزاً'),
         'since' => $since($device->placed_at).'، '.$device->placed_at->diffForHumans(),
-        'price' => $device->transaction->amount,
+        'price' => $device->price(),
         'due' => $dues[$device->id],
         'ready' => $device->ready_at !== null,
         'readyUrl' => route('devices.ready', $device),
@@ -87,53 +87,9 @@
             <p data-search-result role="status" hidden class="rounded-xl bg-brand-soft px-4 py-3 font-bold"></p>
 
             @foreach ($areas as $area)
-                @php
-                    $sockets = $area->strips->flatMap->sockets;
-                    [$left, $top] = [$sockets->min('col'), $sockets->min('row')];
-                    [$columns, $rows] = [$sockets->max('col') - $left + 1, $sockets->max('row') - $top + 1];
-                    $cables = $map->cables($area);
-                @endphp
                 <section aria-labelledby="area-{{ $area->id }}" class="animate-rise rounded-2xl border border-rule bg-white p-3 sm:p-5">
                     <h2 id="area-{{ $area->id }}" class="mb-3 text-lg font-extrabold">{{ $area->name }}</h2>
-                    {{-- Drawn left to right whatever the page's direction: it is a plan of a real place. --}}
-                    <div dir="ltr" data-map-scroll class="overflow-x-auto pb-1">
-                        <div class="relative mx-auto grid w-max" style="grid-template-columns: repeat({{ $columns }}, 3.25rem); grid-template-rows: repeat({{ $rows }}, 3.25rem)">
-                            @foreach ($sockets as $socket)
-                                @php $device = $onSockets->get($socket->id); @endphp
-                                <div class="bg-paper p-0.5" style="grid-column: {{ $socket->col - $left + 1 }}; grid-row: {{ $socket->row - $top + 1 }}">
-                                    @if ($socket->isLink())
-                                        <div role="img" aria-label="{{ $socket->label() }}: موصول به {{ $socket->branches->map->name()->implode('، ') }}"
-                                            class="flex size-full items-center justify-center rounded-lg border-2 border-dashed border-ink-muted/60 text-sm font-extrabold text-ink-muted">{{ $socket->label() }}</div>
-                                    @elseif ($device)
-                                        <button type="button" data-device="{{ $details($device) }}" data-search="{{ $search($device) }}"
-                                            aria-label="{{ $socket->label() }}: {{ $device->label() }} باسم {{ $device->customer->name }}"
-                                            class="relative flex size-full flex-col items-center justify-center rounded-lg bg-brand px-0.5 leading-tight text-white transition hover:bg-brand-deep active:scale-[.95] data-[found=false]:opacity-30 data-[found=true]:ring-3 data-[found=true]:ring-credit">
-                                            <span class="text-sm font-extrabold">{{ $socket->label() }}</span>
-                                            <span dir="rtl" class="w-full truncate text-center text-[11px]">{{ $device->customer->name }}</span>
-                                            @unless ($device->placed_at->isToday())
-                                                <span class="absolute end-1 top-1 size-2.5 rounded-full border border-white bg-debit"></span>
-                                            @endunless
-                                        </button>
-                                    @else
-                                        <button type="button" data-socket="{{ $socket->id }}" data-label="{{ $socket->label() }}" aria-label="{{ $socket->label() }}: فارغ"
-                                            class="flex size-full items-center justify-center rounded-lg border border-rule-strong bg-white text-sm font-extrabold transition hover:border-brand hover:bg-brand-soft active:scale-[.95] in-data-[moving=true]:border-2 in-data-[moving=true]:border-credit in-data-[moving=true]:bg-credit-soft">{{ $socket->label() }}</button>
-                                    @endif
-                                </div>
-                            @endforeach
-                            @if ($cables->isNotEmpty())
-                                <svg viewBox="{{ $left }} {{ $top }} {{ $columns }} {{ $rows }}" stroke-width=".06" stroke-linecap="round" aria-hidden="true"
-                                    class="pointer-events-none absolute inset-0 size-full fill-ink-muted stroke-ink-muted">
-                                    @foreach ($cables as $cable)
-                                        @php $path = "M{$cable['x']} {$cable['y']}Q{$cable['bendX']} {$cable['bendY']} {$cable['endX']} {$cable['endY']}"; @endphp
-                                        {{-- A white edge, so it shows over the sockets it passes. --}}
-                                        <path d="{{ $path }}" fill="none" class="stroke-white" stroke-width=".14" />
-                                        <path d="{{ $path }}" fill="none" />
-                                        <circle cx="{{ $cable['x'] }}" cy="{{ $cable['y'] }}" r=".07" />
-                                    @endforeach
-                                </svg>
-                            @endif
-                        </div>
-                    </div>
+                    @include('sockets.partials.area', ['cell' => 'sockets.partials.live-cell'])
                 </section>
             @endforeach
 

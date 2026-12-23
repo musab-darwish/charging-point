@@ -59,5 +59,6 @@
 
         @include('day.partials.payment-dialog', ['day' => $sheet->day])
         @include('day.partials.reverse-dialog')
+        @includeWhen($shopMap, 'day.partials.sockets-dialog')
     </div>
 @endsection

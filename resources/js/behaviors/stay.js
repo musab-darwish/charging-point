@@ -46,6 +46,7 @@ async function send(form, action, body) {
     // Given up on: the form is still there, as it was typed.
     if (!response) {
         unlockForm(form);
+        form.dispatchEvent(new CustomEvent('stay:stopped'));
         return;
     }
 

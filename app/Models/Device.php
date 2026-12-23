@@ -76,6 +76,14 @@ class Device extends Model
     }
 
     /**
+     * What it was charged: its share, when several were recorded together.
+     */
+    public function price(): string
+    {
+        return $this->transaction->unit_price ?? $this->transaction->amount;
+    }
+
+    /**
      * Plug it into a socket, from another one or from a list.
      *
      * @return bool false when another device or strip is on that socket, or this one is gone

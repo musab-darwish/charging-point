@@ -18,6 +18,7 @@ import { initRecordTransfer } from './behaviors/record-transfer';
 import { initReversal } from './behaviors/reversal';
 import { initShopEditor } from './behaviors/shop-editor';
 import { initShopMap } from './behaviors/shop-map';
+import { initSocketPicker } from './behaviors/socket-picker';
 import { initStayingForms } from './behaviors/stay';
 import { initSubmitLocks } from './behaviors/submit-lock';
 import { initWorkEntry } from './behaviors/work-entry';
@@ -45,5 +46,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initOldDebts();
     initShopMap();
     initShopEditor();
+    initSocketPicker();
     initCursor();
 });

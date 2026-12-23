@@ -181,6 +181,14 @@ class Transaction extends Model
     }
 
     /**
+     * Something left to charge, so it is on a socket.
+     */
+    public function isCharging(): bool
+    {
+        return $this->isDebit() && $this->category === 'charging';
+    }
+
+    /**
      * Whether this movement cancels another one.
      */
     public function isReversal(): bool

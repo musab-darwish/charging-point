@@ -6,6 +6,7 @@ use App\Actions\AddOneTimeCustomer;
 use App\Actions\RecordWork;
 use App\Http\Requests\RecordWorkRequest;
 use App\Models\Customer;
+use App\Models\Transaction;
 use App\Support\RepeatGuard;
 use App\Support\WorkDay;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,9 @@ class WorkController extends Controller
         $day = $request->day();
 
         if ($request->alreadyRecorded()) {
-            return WorkDay::redirectBack($day, $request->validated('back_to_customer'))->with('status', 'هذا الشغل مسجّل من قبل.');
+            // Sent again after losing the connection: carry on to the sockets as the first time would have.
+            return WorkDay::redirectBack($day, $request->validated('back_to_customer'))->with('status', 'هذا الشغل مسجّل من قبل.')
+                ->with('place', Transaction::where('form_token', $request->validated('form_token'))->value('customer_id'));
         }
 
         $customer = DB::transaction(function () use ($request, $recordWork, $addOneTime, $day) {
@@ -65,6 +68,6 @@ class WorkController extends Controller
 
         return WorkDay::redirectBack($day, $request->validated('back_to_customer'))->with('status', $request->boolean('pay_now')
             ? 'تم تسجيل شغل '.$customer->name.' واصلاً.'
-            : 'تم تسجيل شغل '.$customer->name.' على حسابه.');
+            : 'تم تسجيل شغل '.$customer->name.' على حسابه.')->with('place', $customer->id);
     }
 }

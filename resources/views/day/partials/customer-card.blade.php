@@ -102,6 +102,14 @@
                     إضافة
                 </button>
 
+                @if ($units = $unplaced->get($customer->id))
+                    <button type="button" data-place-devices="{{ json_encode(['customer' => $customer->id, 'name' => $customer->name, 'url' => route('devices.assign', $customer), 'units' => $units]) }}"
+                        class="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-rule-strong px-3 text-sm font-bold transition hover:bg-paper">
+                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></svg>
+                        الإبريز
+                    </button>
+                @endif
+
                 @if ($balanceSign > 0)
                     <button type="button" data-pay='{{ json_encode(['id' => $customer->id, 'name' => $customer->name, 'remaining' => $status->remaining, 'balance' => $row->balance]) }}'
                         class="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-credit px-4 text-sm font-bold text-white transition hover:bg-credit/90 active:scale-[.97]">

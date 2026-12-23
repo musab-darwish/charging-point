@@ -628,6 +628,9 @@ export function initShopEditor() {
         { capture: true },
     );
 
+    // No connection, and the owner stopped trying: still not saved.
+    save.addEventListener('stay:stopped', () => (dirty = true));
+
     // Leaving with unsaved changes: the browser asks first.
     window.addEventListener('beforeunload', (event) => {
         if (dirty) {
