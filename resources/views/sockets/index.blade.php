@@ -102,7 +102,7 @@
                                 @php $device = $onSockets->get($socket->id); @endphp
                                 <div class="bg-paper p-0.5" style="grid-column: {{ $socket->col - $left + 1 }}; grid-row: {{ $socket->row - $top + 1 }}">
                                     @if ($socket->isLink())
-                                        <div role="img" aria-label="{{ $socket->label() }}: موصول به {{ $socket->branch->name() }}"
+                                        <div role="img" aria-label="{{ $socket->label() }}: موصول به {{ $socket->branches->map->name()->implode('، ') }}"
                                             class="flex size-full items-center justify-center rounded-lg border-2 border-dashed border-ink-muted/60 text-sm font-extrabold text-ink-muted">{{ $socket->label() }}</div>
                                     @elseif ($device)
                                         <button type="button" data-device="{{ $details($device) }}" data-search="{{ $search($device) }}"

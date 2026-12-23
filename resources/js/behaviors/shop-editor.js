@@ -75,7 +75,7 @@ export function initShopEditor() {
     };
 
     const stripName = (of) => (of.adapter ? 'المثلث' : of.prefix ? `المشترك ${of.prefix}` : 'المشترك بدون حرف');
-    const branchOf = (of, one) => allStrips().find((other) => other.parent?.strip === of.key && other.parent.number === one.number);
+    const branchesOf = (of, one) => allStrips().filter((other) => other.parent?.strip === of.key && other.parent.number === one.number);
     /** A strip with everything branching off it, however deep. */
     const family = (of) => [of, ...allStrips().filter((other) => other.parent?.strip === of.key).flatMap(family)];
     /** What moves when this strip is dragged: its branches come along, in the same area. */
@@ -189,15 +189,15 @@ export function initShopEditor() {
 
         if (strip) {
             const parent = parentOf(strip);
-            const fed = socket && branchOf(strip, socket);
+            const fed = socket ? branchesOf(strip, socket) : [];
 
             prefixField.closest('label').hidden = strip.adapter;
             find('unplug').hidden = !parent || strip.adapter;
-            find('branch-open').hidden = !socket || Boolean(fed);
+            find('branch-open').hidden = !socket;
             find('branch-open').textContent = socket ? `توصيل بالإبريز ${label(strip, socket)}` : '';
             find('strip-info').textContent = [
                 parent && (strip.adapter ? `مثلث على الإبريز ${label(parent.strip, parent.socket)}.` : `${stripName(strip)} موصول بالإبريز ${label(parent.strip, parent.socket)}.`),
-                fed && `الإبريز ${label(strip, socket)} موصول به ${stripName(fed)}، فلا يوضع عليه جهاز.`,
+                fed.length > 0 && `الإبريز ${label(strip, socket)} موصول به ${fed.map(stripName).join('، ')}، فلا يوضع عليه جهاز.`,
             ]
                 .filter(Boolean)
                 .join(' ');
@@ -219,7 +219,7 @@ export function initShopEditor() {
                 of.sockets.map((one) => {
                     const chosen = of === strip && (!single || one === socket);
                     const cell = document.createElement('button');
-                    const link = branchOf(of, one);
+                    const link = branchesOf(of, one).length > 0;
                     cell.type = 'button';
                     cellOf.set(one, cell);
                     cell.dataset.cell = label(of, one);
@@ -349,8 +349,8 @@ export function initShopEditor() {
                 return tools.remove();
             }
 
-            if (branchOf(strip, last)) {
-                return say(`الإبريز ${label(strip, last)} موصول به ${stripName(branchOf(strip, last))}. افصله أو احذفه أولاً.`);
+            if (branchesOf(strip, last).length) {
+                return say(`الإبريز ${label(strip, last)} موصول به ${branchesOf(strip, last).map(stripName).join('، ')}. افصله أو احذفه أولاً.`);
             }
 
             strip.sockets.pop();
@@ -505,9 +505,12 @@ export function initShopEditor() {
             const free = allStrips().filter((one) => !one.parent && !one.adapter && !family(one).includes(strip));
             field('strip').replaceChildren(...free.map((one) => new Option(stripName(one), one.key)));
             kinds.find((one) => one.value === 'drawn').closest('label').hidden = free.length === 0;
-            kinds[0].checked = true;
+            // Any number of cables, but one adapter: a second would repeat its names.
+            const hasAdapter = branchesOf(strip, socket).some((one) => one.adapter);
+            kinds[0].closest('label').hidden = hasAdapter;
+            kinds[hasAdapter ? 1 : 0].checked = true;
             field('prefix').value = '';
-            field('count').value = 3;
+            field('count').value = hasAdapter ? 6 : 3;
             find('branch-where').textContent = `بالإبريز ${label(strip, socket)}`;
             show();
             dialog.showModal();

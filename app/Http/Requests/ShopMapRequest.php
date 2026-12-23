@@ -132,7 +132,7 @@ class ShopMapRequest extends FormRequest
      */
     private function branchProblem(Collection $strips): ?string
     {
-        $fed = [];
+        $adapters = [];
 
         foreach ($strips as $strip) {
             if ($strip['adapter'] && (! $strip['parent'] || $strip['prefix'] !== '')) {
@@ -149,11 +149,14 @@ class ShopMapRequest extends FormRequest
                 return 'يوجد مشترك موصول بإبريز محذوف.';
             }
 
-            if (isset($fed[$socket])) {
-                return 'لا يوصل مشتركان بالإبريز نفسه.';
+            // Any number of cables, but two adapters would share the names 15-1, 15-2.
+            if ($strip['adapter'] && isset($adapters[$socket])) {
+                return 'لا يوضع مثلثان على الإبريز نفسه.';
             }
 
-            $fed[$socket] = true;
+            if ($strip['adapter']) {
+                $adapters[$socket] = true;
+            }
 
             // Follow the cables back: they must end at a strip that is not plugged into the map.
             for ($at = $strip, $steps = 0; $at['parent'] ?? null; $steps++) {

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Area;
 use App\Models\Socket;
 use App\Models\Strip;
+use Illuminate\Database\Eloquent\Collection as Models;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,11 +25,11 @@ final class ShopMap
         $this->areas = Area::ordered()->with('strips.sockets')->get();
 
         $strips = $this->areas->flatMap(fn (Area $area) => $area->strips);
-        $branches = $strips->whereNotNull('parent_socket_id')->keyBy('parent_socket_id');
+        $branches = $strips->whereNotNull('parent_socket_id')->groupBy('parent_socket_id');
 
         $this->sockets = $strips->flatMap(fn (Strip $strip) => $strip->sockets->each(fn (Socket $socket) => $socket
             ->setRelation('strip', $strip)
-            ->setRelation('branch', $branches->get($socket->id))))->keyBy('id');
+            ->setRelation('branches', $branches->get($socket->id, new Models))))->keyBy('id');
 
         $strips->each(fn (Strip $strip) => $strip->setRelation('parentSocket', $this->sockets->get($strip->parent_socket_id)));
     }

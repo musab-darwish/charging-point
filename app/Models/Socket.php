@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -46,21 +47,21 @@ class Socket extends Model
     }
 
     /**
-     * The strip plugged into it, if any.
+     * The strips plugged into it, if any.
      *
-     * @return HasOne<Strip, $this>
+     * @return HasMany<Strip, $this>
      */
-    public function branch(): HasOne
+    public function branches(): HasMany
     {
-        return $this->hasOne(Strip::class, 'parent_socket_id');
+        return $this->hasMany(Strip::class, 'parent_socket_id');
     }
 
     /**
-     * Whether it feeds another strip, so no device goes on it.
+     * Whether it feeds other strips, so no device goes on it.
      */
     public function isLink(): bool
     {
-        return $this->branch !== null;
+        return $this->branches->isNotEmpty();
     }
 
     /**

@@ -209,10 +209,33 @@ test('impossible cables are refused', function (Closure $strips) {
 
     expect(Socket::count())->toBe(0);
 })->with([
-    'two strips in one socket' => [fn () => [branch('m', null, 3, 0), branch('a', ['m', 1], 2, 2, 'A'), branch('b', ['m', 1], 2, 4, 'B')]],
+    'two adapters on one socket' => [fn () => [branch('m', null, 3, 0), branch('a', ['m', 1], 2, 2, adapter: true), branch('b', ['m', 1], 2, 4, adapter: true)]],
     'a socket that is not there' => [fn () => [branch('m', null, 3, 0), branch('a', ['m', 9], 2, 2, 'A')]],
     'a strip that is not there' => [fn () => [branch('a', ['gone', 1], 2, 2, 'A')]],
     'a strip into itself' => [fn () => [branch('a', ['a', 1], 2, 2, 'A')]],
     'a circle' => [fn () => [branch('a', ['b', 1], 2, 0, 'A'), branch('b', ['a', 1], 2, 2, 'B')]],
     'an adapter on nothing' => [fn () => [branch('t', null, 3, 0, adapter: true)]],
 ]);
+
+test('several strips are wired to one socket', function () {
+    saveMap(
+        branch('m', null, 3, 0),
+        branch('b', ['m', 1], 2, 2, 'B'),
+        branch('c', ['m', 1], 2, 4, 'C'),
+        branch('t', ['m', 1], 2, 6, adapter: true),
+    )->assertSessionHasNoErrors();
+
+    expect(socketNamed('1')->branches->map->name()->all())->toBe(['المشترك B', 'المشترك C', 'مثلث']);
+
+    // Nine sockets, one of them feeding the three strips.
+    $this->get(route('sockets.index'))->assertOk()
+        ->assertViewHas('socketCount', 8)
+        ->assertSee('1: موصول به المشترك B، المشترك C، مثلث');
+
+    leaveDevice(['socket_id' => socketNamed('1')->id])->assertSessionHasErrors('socket_id');
+
+    // Saved again as it is, every cable stays.
+    $map = $this->actingAs($this->owner)->get(route('sockets.edit'))->viewData('map');
+    $this->put(route('sockets.update'), ['map' => json_encode($map)])->assertSessionHasNoErrors();
+    expect(socketNamed('1')->branches)->toHaveCount(3);
+});
