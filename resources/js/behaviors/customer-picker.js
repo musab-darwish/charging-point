@@ -1,13 +1,18 @@
+import { leftToRight, searchRank } from './search-text';
+
 const SEARCH_WAIT_MS = 200;
 
 /**
  * The customer search: recent customers when empty, matches as you type,
  * the walk-in customer (only where the picker offers one, data-walk-in),
- * and "add as a new customer" for an unknown name. After a pick, focus
- * moves to the picker's data-next (the work form's items by default).
+ * and "a new customer" for an unknown name, set apart at the bottom so it is
+ * never taken for someone already there. It adds what is in the box when it is
+ * tapped, not what the last answer from the server was about. After a pick,
+ * focus moves to the picker's data-next (the work form's items by default).
  */
 export function createCustomerPicker(form, onChange) {
     const root = form.querySelector('[data-customer-picker]');
+    const typedName = () => input.value.trim().replace(/\s+/g, ' ');
     const searchBox = root.querySelector('[data-customer-search]');
     const input = searchBox.querySelector('input');
     const results = root.querySelector('[data-customer-results]');
@@ -29,7 +34,12 @@ export function createCustomerPicker(form, onChange) {
     };
 
     const render = () => {
-        results.replaceChildren(...options.map((option, index) => optionElement(option, index, index === active)));
+        results.replaceChildren(
+            ...options.flatMap((option, index) => [
+                ...(option.close && !options[index - 1]?.close ? [headingElement('أسماء قريبة مما كتبت')] : []),
+                optionElement(option, index, index === active),
+            ]),
+        );
 
         // Existing customers only: say so instead of offering to add the name.
         if (options.length === 0 && !allowNew && input.value.trim() !== '') {
@@ -60,9 +70,10 @@ export function createCustomerPicker(form, onChange) {
             options = [
                 ...(walkIn && (term === '' || walkIn.name.includes(term)) ? [walkIn] : []),
                 ...customers,
-                ...(allowNew && term && !exact ? [{ isNew: true, name: term.replace(/\s+/g, ' ') }] : []),
+                ...(allowNew && typedName() && !exact ? [{ isNew: true, name: typedName() }] : []),
             ];
-            active = options.length ? 0 : -1;
+            // Enter takes the first one, unless it is only a name near what was typed: that takes a look.
+            active = options.length && !options[0].close ? 0 : -1;
             render();
         } catch (error) {
             if (error.name !== 'AbortError') {
@@ -78,6 +89,8 @@ export function createCustomerPicker(form, onChange) {
 
         chosenBox.querySelector('[data-chosen-initial]').textContent = customer.isNew ? '+' : customer.name.charAt(0);
         chosenBox.querySelector('[data-chosen-name]').textContent = customer.name;
+        chosenBox.toggleAttribute('data-new', Boolean(customer.isNew));
+        offerInstead(customer);
 
         const note = chosenBox.querySelector('[data-chosen-note]');
         const [text, tone] = describe(customer);
@@ -95,6 +108,27 @@ export function createCustomerPicker(form, onChange) {
         }
     };
 
+    /** «إسل» as a new customer while there is an إسلام النورس: offer him, without asking anything. */
+    const offerInstead = (customer) => {
+        const box = chosenBox.querySelector('[data-chosen-instead]');
+        const startsWithIt = (option) => !option.isNew && !option.walkIn && (searchRank(option.name, customer.name) ?? Infinity) <= 1;
+        const likely = customer.isNew ? options.filter(startsWithIt).slice(0, 3) : [];
+
+        box.replaceChildren(
+            ...likely.map((option) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'inline-flex h-11 max-w-full items-center truncate rounded-lg border border-rule-strong bg-white px-3 text-sm font-bold transition hover:bg-paper active:scale-[.97]';
+                button.textContent = option.name;
+                button.setAttribute('aria-label', `اختيار ${option.name} بدلاً من إضافة ${customer.name}`);
+                button.addEventListener('click', () => choose(option, { moveOn: true }));
+
+                return button;
+            }),
+        );
+        box.hidden = likely.length === 0;
+    };
+
     const clear = () => {
         chosen = null;
         idField.value = '';
@@ -110,16 +144,26 @@ export function createCustomerPicker(form, onChange) {
     input.addEventListener('input', () => {
         clearTimeout(timer);
         timer = setTimeout(search, SEARCH_WAIT_MS);
+
+        // The list waits for the server; the name to add follows the typing at once.
+        if (options.at(-1)?.isNew && !results.hidden) {
+            options = typedName() ? [...options.slice(0, -1), { isNew: true, name: typedName() }] : options.slice(0, -1);
+            active = Math.min(active, options.length - 1);
+            render();
+        }
     });
 
     input.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            active = (active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+            active = active < 0 ? (event.key === 'ArrowDown' ? 0 : options.length - 1) : (active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
             render();
-        } else if (event.key === 'Enter' && options[active]) {
+        } else if (event.key === 'Enter' && !results.hidden && options.length) {
             event.preventDefault();
-            choose(options[active], { moveOn: true });
+
+            if (options[active]) {
+                choose(options[active], { moveOn: true });
+            }
         } else if (event.key === 'Escape' && !results.hidden) {
             event.preventDefault();
             close();
@@ -141,7 +185,37 @@ export function createCustomerPicker(form, onChange) {
     return { chosen: () => chosen, choose };
 }
 
+function headingElement(text) {
+    const item = document.createElement('li');
+    item.setAttribute('role', 'presentation');
+    item.className = 'px-2.5 pb-1 pt-2 text-xs font-bold text-ink-muted';
+    item.textContent = text;
+
+    return item;
+}
+
+/** Set apart from the customers: no circle, smaller, under a line, and always in sight. */
+function newCustomerElement(option, index, isActive) {
+    const item = document.createElement('li');
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', String(isActive));
+    item.dataset.option = String(index);
+    item.className = `sticky -bottom-1.5 -mx-1.5 -mb-1.5 flex min-h-12 cursor-pointer items-center gap-1.5 border-t-2 border-dashed border-rule-strong px-4 py-2 text-sm font-medium text-ink-muted not-first:mt-1.5 ${isActive ? 'bg-brand-soft' : 'bg-sheet hover:bg-paper'}`;
+
+    const name = document.createElement('b');
+    name.className = 'min-w-0 truncate text-ink';
+    name.textContent = option.name;
+
+    item.append('+ زبون جديد باسم:', name);
+
+    return item;
+}
+
 function optionElement(option, index, isActive) {
+    if (option.isNew) {
+        return newCustomerElement(option, index, isActive);
+    }
+
     const item = document.createElement('li');
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(isActive));
@@ -149,22 +223,22 @@ function optionElement(option, index, isActive) {
     item.className = `flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 ${isActive ? 'bg-brand-soft' : 'hover:bg-paper'}`;
 
     const badge = document.createElement('span');
-    badge.className = `flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${option.isNew ? 'border-2 border-dashed border-brand text-brand' : option.walkIn ? 'bg-paper text-ink-muted' : 'bg-brand text-white'}`;
-    badge.textContent = option.isNew ? '+' : option.name.charAt(0);
+    badge.className = `flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${option.walkIn ? 'bg-paper text-ink-muted' : 'bg-brand text-white'}`;
+    badge.textContent = option.name.charAt(0);
 
     const text = document.createElement('span');
     text.className = 'min-w-0 flex-1';
 
     const name = document.createElement('span');
     name.className = 'block truncate font-bold';
-    name.textContent = option.isNew ? `إضافة «${option.name}» كزبون جديد` : option.name;
+    name.textContent = option.name;
     text.append(name);
 
     const [note, tone] = describe(option);
     if (note) {
         const detail = document.createElement('span');
         detail.className = `block truncate text-xs ${tone}`;
-        detail.textContent = option.phone && !option.isNew ? `${option.phone} · ${note}` : note;
+        detail.textContent = option.phone ? `${leftToRight(option.phone)} · ${note}` : note;
         text.append(detail);
     }
 
@@ -188,7 +262,7 @@ function noMatchElement() {
  */
 function describe(customer) {
     if (customer.isNew) {
-        return ['يُضاف عند التسجيل', 'text-brand'];
+        return ['زبون جديد، يُضاف عند التسجيل', 'text-brand'];
     }
 
     if (customer.walkIn) {

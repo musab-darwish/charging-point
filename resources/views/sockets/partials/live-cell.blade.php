@@ -1,6 +1,6 @@
 @php $device = $onSockets->get($socket->id); @endphp
 @if ($device)
-    <button type="button" data-device="{{ $details($device) }}" data-search="{{ $search($device) }}"
+    <button type="button" data-device="{{ $details($device) }}" data-search="{{ $search($device) }}" data-search-also="{{ $device->label() }}"
         aria-label="{{ $socket->label() }}: {{ $device->label() }} باسم {{ $device->customer->name }}"
         class="relative flex size-full flex-col items-center justify-center rounded-lg bg-brand px-0.5 leading-tight text-white transition hover:bg-brand-deep active:scale-[.95] data-[found=false]:opacity-30 data-[found=true]:ring-3 data-[found=true]:ring-credit">
         <span class="text-sm font-extrabold {{ mb_strlen($socket->label()) > 3 ? 'in-data-[view=whole]:text-xl' : 'in-data-[view=whole]:text-(length:--map-label)' }}">{{ $socket->label() }}</span>

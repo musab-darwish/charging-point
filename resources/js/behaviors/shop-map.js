@@ -2,7 +2,7 @@ import { createCustomerPicker } from './customer-picker';
 import { amountProblem, clearFieldError, guardForm } from './forms';
 import { showOnMap, showWholeMaps } from './map-zoom';
 import { openEntryOnSocket } from './work-entry';
-import { matchesSearch } from './search-text';
+import { searchItems } from './search-text';
 
 /**
  * The shop map. An empty socket opens the recording window for a device on it; a
@@ -190,7 +190,7 @@ function initDeviceSearch(page) {
 
     const apply = () => {
         const typed = input.value.trim();
-        const found = devices.filter((device) => typed !== '' && matchesSearch(device.dataset.search, typed));
+        const found = typed === '' ? [] : [...searchItems(devices, typed)];
 
         devices.forEach((device) => {
             if (typed === '') {

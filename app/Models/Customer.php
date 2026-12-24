@@ -96,32 +96,6 @@ class Customer extends Model
     }
 
     /**
-     * Search by name, phone or notes. A phone typed the local way
-     * (0599...) matches the stored international form (970599...).
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeSearch(Builder $query, ?string $term): void
-    {
-        $term = trim((string) $term);
-
-        if ($term === '') {
-            return;
-        }
-
-        $digits = ltrim(preg_replace('/\D/', '', $term), '0');
-
-        $query->where(function (Builder $query) use ($term, $digits) {
-            $query->where('name', 'like', "%{$term}%")
-                ->orWhere('notes', 'like', "%{$term}%");
-
-            if (strlen($digits) >= 3) {
-                $query->orWhere('phone', 'like', "%{$digits}%");
-            }
-        });
-    }
-
-    /**
      * @return HasMany<Transaction, $this>
      */
     public function transactions(): HasMany
@@ -163,6 +137,16 @@ class Customer extends Model
     public function freezeItems(): HasMany
     {
         return $this->hasMany(FreezeItem::class);
+    }
+
+    /**
+     * Other names of the same person that were merged into this one.
+     *
+     * @return HasMany<CustomerMerge, $this>
+     */
+    public function merges(): HasMany
+    {
+        return $this->hasMany(CustomerMerge::class);
     }
 
     /**

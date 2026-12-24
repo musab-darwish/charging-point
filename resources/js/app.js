@@ -16,6 +16,7 @@ import { initPasskeys } from './behaviors/passkeys';
 import { initPasswordToggles } from './behaviors/password-toggle';
 import { initPaymentDialog } from './behaviors/payment-dialog';
 import { initRecordExpense } from './behaviors/record-expense';
+import { initMergeCustomers } from './behaviors/merge-customers';
 import { initRecordTransfer } from './behaviors/record-transfer';
 import { initReversal } from './behaviors/reversal';
 import { initQuickSale } from './behaviors/quick-sale';
@@ -40,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initWorkEntry();
     initQuickSale();
     initPaymentDialog();
+    initMergeCustomers();
     initRecordTransfer();
     initRecordExpense();
     initReversal();

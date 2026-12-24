@@ -55,7 +55,8 @@ The home screen. Every customer of the day has a card with what they left and wh
 
 <img src="docs/screenshots/laptop-day.png" alt="Today's work: totals for the day, and a card per customer with their items and status">
 
-- **Recording** is a name and a few taps: search for the customer, tap the items, adjust quantity or price, record it on their account or as paid. On a laptop the whole window works from the keyboard.
+- **Recording** is a name and a few taps: search for the customer, tap the items, adjust quantity or price, record it on their account or as paid. A misspelled name is still found, in every search box. On a laptop the whole window works from the keyboard.
+- **One person, two names** happens in a hurry. The owner merges the wrong name into the right one: every movement keeps its amount, date and recorder, and the old name is kept on record.
 - **Quick sale** is for someone who buys a drink and pays on the spot, without a name.
 - **One-time customers** leave a phone once and get an account of their own, without crowding the regulars' list.
 
@@ -151,9 +152,9 @@ The rules are simple to say and easy to get wrong, so they live in the code and 
 
 - **Laravel 13** (PHP 8.3+) with **Blade**: server-rendered pages, no API, no JavaScript framework.
 - **Tailwind CSS 4**, an Arabic right-to-left layout built for the phone first and the laptop too, with design tokens for every color.
-- **Plain JavaScript** in small behaviors (`resources/js/behaviors/`): the work window, the customer picker, the socket map and its editor, form checks with messages in Arabic, live search.
+- **Plain JavaScript** in small behaviors (`resources/js/behaviors/`): the work window, the customer picker, the socket map and its editor, form checks with messages in Arabic, forgiving search (checked by the same examples as the server's).
 - **MySQL / MariaDB** in production. **SQLite** works for trying it out and runs the tests.
-- **Pest 4**: 386 tests covering the balance rules, reversals, double submits, the statement, the account message, the socket map, the freezer, reports, permissions and more.
+- **Pest 4**: 437 tests covering the balance rules, reversals, double submits, the statement, the account message, the socket map, the freezer, reports, permissions and more.
 - **laravel/passkeys** for fingerprint sign-in, **OpenSpout** for the Excel export.
 
 ## Run it locally

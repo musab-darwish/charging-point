@@ -1,4 +1,4 @@
-import { normalizeSearch as normalize } from './search-text';
+import { searchItems } from './search-text';
 
 /**
  * Find a customer among a day's cards as you type, or show only one state
@@ -19,18 +19,10 @@ export function initDayFilter() {
     let status = 'all';
 
     const apply = () => {
-        const term = normalize(search.value);
-        let shown = 0;
+        const shown = searchItems(cards.filter((card) => status === 'all' || card.dataset.status === status), search.value);
 
-        cards.forEach((card) => {
-            const matches = (status === 'all' || card.dataset.status === status)
-                && (term === '' || normalize(card.dataset.search).includes(term));
-
-            card.hidden = !matches;
-            shown += matches ? 1 : 0;
-        });
-
-        noMatch.hidden = shown > 0;
+        cards.forEach((card) => (card.hidden = !shown.has(card)));
+        noMatch.hidden = shown.size > 0;
     };
 
     search.addEventListener('input', apply);

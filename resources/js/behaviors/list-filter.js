@@ -1,4 +1,4 @@
-import { matchesSearch } from './search-text';
+import { searchItems } from './search-text';
 
 /**
  * Filter a page's lists as you type, without asking the server (everything
@@ -15,20 +15,16 @@ export function initListFilters() {
         const typed = document.querySelector('[data-filter-typed]');
 
         const apply = () => {
-            let shown = 0;
+            const shown = searchItems(items, input.value);
 
-            items.forEach((item) => {
-                const matches = matchesSearch(item.dataset.search, input.value);
-                item.hidden = !matches;
-                shown += matches ? 1 : 0;
-            });
+            items.forEach((item) => (item.hidden = !shown.has(item)));
 
             groups.forEach((group) => {
                 group.hidden = ![...group.querySelectorAll('[data-filter-item]')].some((item) => !item.hidden);
             });
 
             if (none) {
-                none.hidden = shown > 0;
+                none.hidden = shown.size > 0;
             }
 
             if (typed) {

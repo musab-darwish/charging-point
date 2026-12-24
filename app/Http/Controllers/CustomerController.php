@@ -6,6 +6,7 @@ use App\Http\Requests\CustomerRequest;
 use App\Models\Customer;
 use App\Models\PaymentAccount;
 use App\Models\PriceItem;
+use App\Support\CustomerSearch;
 use App\Support\Statement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,16 +25,18 @@ class CustomerController extends Controller
         $search = $request->string('q')->trim()->toString();
         $oneTime = $request->query('kind') === 'one-time';
 
+        // Looking for someone finds them wherever they are; one-time customers carry their badge.
         $customers = Customer::query()
-            ->when($oneTime, fn ($query) => $query->oneTime(), fn ($query) => $query->permanent())
-            ->search($search)
-            ->orderBy('name')
-            ->get();
+            ->when($oneTime, fn ($query) => $query->oneTime(), fn ($query) => $search === '' ? $query->permanent() : $query->regular())
+            ->orderBy('name');
+
+        $found = CustomerSearch::among($customers, $search);
 
         $view = $request->ajax() ? 'customers.partials.list' : 'customers.index';
 
         return view($view, [
-            'customers' => $customers,
+            'customers' => $found->matches,
+            'close' => $found->close,
             'search' => $search,
             'oneTime' => $oneTime,
             'total' => Customer::permanent()->count(),
@@ -83,7 +86,7 @@ class CustomerController extends Controller
         abort_if($customer->is_walk_in, 404);
 
         return view('customers.show', [
-            'customer' => $customer,
+            'customer' => $customer->load('merges.user'),
             'statement' => new Statement($customer),
             'priceGroups' => PriceItem::active()->ordered()->get()->groupBy('category'),
             'walkIn' => Customer::walkIn(),

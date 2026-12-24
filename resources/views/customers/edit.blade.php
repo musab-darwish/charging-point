@@ -46,6 +46,11 @@
                     </form>
                 @else
                     <p class="mt-3 text-sm leading-relaxed text-ink-muted">له حركات مسجّلة، لذلك لا يمكن حذفه حتى يبقى حسابه كاملاً. يمكنك تعديل اسمه إن كان خاطئاً.</p>
+
+                    @can('merge-customers')
+                        <p class="mt-3 text-sm leading-relaxed text-ink-muted">وإن كان مسجّلاً باسم آخر أيضاً، فادمج الاسمين في حساب واحد.</p>
+                        <a href="{{ route('customers.merge', $customer) }}" class="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-rule-strong text-sm font-bold transition hover:bg-paper">دمج مع زبون آخر</a>
+                    @endcan
                 @endif
             </aside>
         </div>

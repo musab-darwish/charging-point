@@ -58,7 +58,8 @@ class CustomerRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.unique' => 'يوجد زبون بهذا الاسم. أضف ما يميّزه، مثل اللقب أو اسم العائلة.',
+            'name.unique' => 'يوجد زبون بهذا الاسم. أضف ما يميّزه، مثل اللقب أو اسم العائلة.'
+                .($this->route('customer') && $this->user()->can('merge-customers') ? ' وإن كان هو نفسه، فاستعمل «دمج مع زبون آخر».' : ''),
             'phone_local.regex' => 'رقم الجوال غير صحيح. اكتبه هكذا: 0599123456',
         ];
     }

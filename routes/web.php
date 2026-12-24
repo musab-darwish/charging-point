@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountMessageController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordConfirmationController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerMergeController;
 use App\Http\Controllers\CustomerSearchController;
 use App\Http\Controllers\DayController;
 use App\Http\Controllers\DebtorController;
@@ -24,6 +25,8 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserStatusController;
 use App\Http\Controllers\WorkController;
+use App\Models\CustomerMerge;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -72,7 +75,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/customers/search', CustomerSearchController::class)->name('customers.search');
     Route::get('/customers/{customer}/message', AccountMessageController::class)->name('customers.message');
     Route::patch('/customers/{customer}/permanent', [CustomerController::class, 'makePermanent'])->name('customers.make-permanent');
-    Route::resource('customers', CustomerController::class);
+
+    // A page left open on a name that was merged since leads to who they are now.
+    $merged = fn (Request $request) => to_route('customers.show', CustomerMerge::where('old_id', $request->route('customer'))->firstOrFail()->customer_id);
+
+    Route::middleware('can:merge-customers')->group(function () use ($merged) {
+        Route::get('/customers/{customer}/merge', [CustomerMergeController::class, 'create'])->name('customers.merge')->missing($merged);
+        Route::post('/customers/{customer}/merge', [CustomerMergeController::class, 'store'])->missing($merged);
+    });
+
+    Route::resource('customers', CustomerController::class)->missing($merged);
 
     Route::middleware('can:manage-users')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');

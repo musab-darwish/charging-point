@@ -43,7 +43,18 @@
                         <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
                         <span class="max-sm:sr-only">تعديل</span>
                     </a>
+                    @can('merge-customers')
+                        <a href="{{ route('customers.merge', $customer) }}" aria-label="دمج {{ $customer->name }} مع زبون آخر"
+                            class="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rule-strong px-3.5 text-sm font-bold transition hover:bg-paper max-sm:hidden">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5h-3c-4 0-4 7-8 7H4M20 19h-3c-4 0-4-7-8-7M8 8l-4 4 4 4" /></svg>
+                            دمج
+                        </a>
+                    @endcan
                 </div>
+
+                @can('merge-customers')
+                    <a href="{{ route('customers.merge', $customer) }}" class="mt-3 inline-flex h-11 items-center justify-center rounded-xl border border-rule-strong text-sm font-bold transition hover:bg-paper sm:hidden">مسجّل باسمين؟ دمج مع زبون آخر</a>
+                @endcan
 
                 @if ($customer->is_one_time)
                     <div class="mt-4 flex flex-col gap-3 rounded-xl border border-dashed border-rule-strong bg-sheet px-4 py-3 sm:flex-row sm:items-center">
@@ -61,6 +72,16 @@
 
                 @if ($customer->notes)
                     <p class="mt-4 rounded-xl bg-sheet px-4 py-3 text-sm leading-relaxed">{{ $customer->notes }}</p>
+                @endif
+
+                @if ($customer->merges->isNotEmpty())
+                    <p class="mt-4 text-sm leading-relaxed text-ink-muted">
+                        دُمج معه:
+                        @foreach ($customer->merges as $merge)
+                            <span class="font-bold text-ink">{{ $merge->name }}</span>
+                            <span class="tabular-nums">({{ $merge->created_at->format('j-n-Y') }}، {{ $merge->user->name }})</span>{{ $loop->last ? '.' : '،' }}
+                        @endforeach
+                    </p>
                 @endif
 
                 <dl class="mt-auto grid grid-cols-2 gap-3 pt-5 text-sm max-sm:hidden">

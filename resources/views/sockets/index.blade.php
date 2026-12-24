@@ -24,7 +24,7 @@
         'moveUrl' => route('devices.move', $device),
         'pickUpUrl' => route('devices.pickup', $device),
     ]);
-    $search = fn ($device) => $device->customer->name.' '.$device->customer->phone_local.' '.$device->label();
+    $search = fn ($device) => $device->customer->name.' '.$device->customer->phone_local;
     $lists = [
         ['waiting', 'ينتظر إبريزاً', $waiting, 'أجهزة وصلت ولم توضع على إبريز بعد.'],
         ['ready', 'جاهز للاستلام', $ready, 'انتهى شحنها وفُصلت، وتنتظر أصحابها.'],

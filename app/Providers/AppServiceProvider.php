@@ -42,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-payment-accounts', fn (User $user) => $user->is_owner);
         Gate::define('verify-transfers', fn (User $user) => $user->is_owner);
         Gate::define('move-old-debts', fn (User $user) => $user->is_owner);
+        // Can't be undone, and moves money between two names.
+        Gate::define('merge-customers', fn (User $user) => $user->is_owner);
         // What the whole point earns.
         Gate::define('view-reports', fn (User $user) => $user->is_owner);
         Gate::define('manage-expenses', fn (User $user) => $user->is_owner);
