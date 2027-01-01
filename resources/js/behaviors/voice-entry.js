@@ -55,7 +55,10 @@ export function initVoiceEntry() {
     };
 
     const use = async (sentences) => {
-        const reading = bestReading(sentences, items);
+        const { said, orders } = bestReading(sentences, items);
+        const [first = { lines: [], customer: '', unknown: [], paid: false }, ...others] = orders;
+        // One customer at a time for now: the others are shown as not taken.
+        const reading = { ...first, said, unknown: [...first.unknown, ...others.map((order) => order.said)] };
 
         if (reading.lines.length === 0 && !reading.customer) {
             show('stopped', 'لم يُفهم الكلام', 'لم يُعثر على صنف ولا على اسم زبون. اذكر الأصناف ثم «على» واسم الزبون.');

@@ -1,15 +1,18 @@
 import { normalizeSearch, searchRank } from './search-text.js';
 
 /**
- * Reads a spoken sentence like «سجل 3 جوالات وشراب على كمال» into the work it
- * asks for, by plain rules: numbers, the price list's own names, and whose
- * account. It never guesses: what could be two items comes back as choices, and
+ * Reads spoken work like «سجل 3 جوالات وشراب على كمال» into what it asks for,
+ * by plain rules: numbers, the price list's own names, and whose account. One
+ * breath may hold the work of several customers («على كمال جوالين وعلى حمزة شراب»). It never guesses: what could be two items comes back as choices, and
  * what it didn't understand comes back in `unknown` for the user to see.
  * tests/Fixtures/spoken-work.json holds the sentences it must understand.
  */
 
 /** Said around the work, and no part of it. */
-const FILLER = /^(و|(سجل|ضيف|اضف|حط|اكتب|نزل|زيد|قيد)(لي|ي|ت)?|لي|له|لو|سمحت|كمان|برضه|بعدين|ثم|معه|معاه|طيب|يلا|بدي)$/;
+const FILLER = /^(و|(نزل|زيد|قيد)(لي|ي|ت)?|لي|له|لو|سمحت|كمان|برضه|بعدين|ثم|معه|معاه|طيب|يلا|بدي)$/;
+
+/** Asks for something new: after one customer's work, it begins the next one's. */
+const VERB = /^(ا|ن|ب)?(سجل|ضيف|ضف|حط|كتب)(لي|ي|ت|و)?$/;
 
 /** What comes before the customer's name. */
 const ON = ['علي', 'ع', 'عند', 'باسم'];
@@ -79,19 +82,52 @@ const NUMBERS = new Map(
  * @param {string} said
  * @param {{id: number, name: string}[]} items the price list
  * @returns {{
+ *   said: string, customer: string, paid: boolean, unknown: string[],
  *   lines: {item: object|null, choices: object[], quantity: number, price: number|null}[],
- *   customer: string, paid: boolean, unknown: string[],
- * }} a line has either its item, or the choices it could be
+ * }[]} one for each customer, in order; a line has either its item, or the choices it could be
  */
 export function readSpokenWork(said, items) {
-    const words = splitWords(said);
     const catalogue = items.map(describeItem);
+    const orders = [];
+    let words = splitWords(said);
+
+    while (words.length > 0) {
+        // Where the next customer's work begins is only known once it is reached,
+        // so this one's is read again up to there.
+        const { end } = readOrder([...words], catalogue);
+        const { order } = readOrder(words.slice(0, end), catalogue);
+        const before = orders.at(-1);
+
+        if (before && !order.customer) {
+            // «على كمال جوالين وسجل شراب»: still his.
+            before.said += ` ${order.said}`;
+            before.lines.push(...order.lines);
+            before.unknown.push(...order.unknown);
+            before.paid ||= order.paid;
+        } else {
+            orders.push(order);
+        }
+
+        words = words.slice(end);
+    }
+
+    return orders;
+}
+
+/** Reads one customer's work, and where it ends: at the next one's, or with the words. */
+function readOrder(words, catalogue) {
+    const said = words.map((part) => part.raw).join(' ');
     const lines = [];
     const name = [];
     const unknown = [];
     let paid = false;
     let price = null;
     let i = 0;
+
+    /** «جوال على كمال …»: what follows the name may be his, or the beginning of the next one's. */
+    let workFirst = false;
+    let afterName = null;
+    let end = null;
 
     const word = (index) => words[index]?.word ?? '';
     const raw = (from, to) => words.slice(from, to).map((part) => part.raw).join(' ');
@@ -109,7 +145,8 @@ export function readSpokenWork(said, items) {
         i = to;
     };
 
-    const isOn = (index) => ON.includes(word(index)) && index + 1 < words.length;
+    const isOn = (index) => withoutAnd(word(index)).some((part) => ON.includes(part)) && index + 1 < words.length;
+    const isVerb = (index) => withoutAnd(word(index)).some((part) => VERB.test(part));
 
     /** «على الحساب» is how it is paid, not who owes it. */
     const isOnAccount = (index) => ON.includes(word(index)) && ['الحساب', 'حسابه', 'حسابها'].includes(word(index + 1));
@@ -135,6 +172,8 @@ export function readSpokenWork(said, items) {
     };
 
     const readName = () => {
+        workFirst = lines.length > 0;
+
         if (['حساب', 'الزبون'].includes(word(i)) && i + 1 < words.length) {
             i++;
         }
@@ -148,7 +187,9 @@ export function readSpokenWork(said, items) {
             const more = startsWithAnd || lines.length === 0;
             const at = word(i) === 'و' ? i + 1 : i;
 
-            if (ended || (name.length > 0 && more && readLine(at, { inName: true }))) {
+            const next = name.length > 0 && (isVerb(at) || (startsWithAnd && isOn(at)));
+
+            if (ended || next || (name.length > 0 && more && readLine(at, { inName: true }))) {
                 return;
             }
 
@@ -156,7 +197,7 @@ export function readSpokenWork(said, items) {
         }
     };
 
-    while (i < words.length) {
+    while (i < words.length && end === null) {
         if (isOnAccount(i)) {
             i += 2;
             continue;
@@ -164,8 +205,8 @@ export function readSpokenWork(said, items) {
 
         if (isOn(i)) {
             if (name.length > 0) {
-                // A second customer: one sentence is one customer's work.
-                miss(i, words.length);
+                // «جوال على كمال وشراب على حمزة»: said that way round, the شراب is حمزة's.
+                end = afterName ?? i;
                 continue;
             }
 
@@ -174,9 +215,23 @@ export function readSpokenWork(said, items) {
             continue;
         }
 
+        if (isVerb(i)) {
+            if (name.length > 0 && lines.length > 0) {
+                end = i;
+            } else {
+                i++;
+            }
+
+            continue;
+        }
+
         const line = readLine(i);
 
         if (line) {
+            if (name.length > 0 && workFirst) {
+                afterName ??= i;
+            }
+
             i = line.next;
             const own = readPrice(words, i);
 
@@ -203,10 +258,12 @@ export function readSpokenWork(said, items) {
             continue;
         }
 
-        const to = name.length === 0 ? nameAfterTo(words[i]) : null;
+        const to = nameAfterTo(words[i]);
 
         if (FILLER.test(word(i))) {
             i++;
+        } else if (to && name.length > 0) {
+            end = afterName ?? i;
         } else if (to) {
             words[i] = to;
             readName();
@@ -223,10 +280,14 @@ export function readSpokenWork(said, items) {
     }
 
     return {
-        lines,
-        customer: name.join(' '),
-        paid,
-        unknown: unknown.sort((a, b) => a.from - b.from).map(({ from, to }) => raw(from, to)),
+        end: end ?? words.length,
+        order: {
+            said,
+            lines,
+            customer: name.join(' '),
+            paid,
+            unknown: unknown.sort((a, b) => a.from - b.from).map(({ from, to }) => raw(from, to)),
+        },
     };
 }
 
@@ -256,10 +317,10 @@ export function heardText(results) {
 
 /** The reading with most sense in it, of the sentences it may have been; the likeliest first. */
 export function bestReading(sentences, items) {
-    const sense = ({ lines, customer, unknown }) => (lines.length > 0 ? 2 : 0) + (customer ? 2 : 0) - unknown.length;
+    const sense = ({ orders }) => orders.reduce((sum, { lines, customer, unknown }) => sum + (lines.length > 0 ? 2 : -1) + (customer ? 2 : -1) - unknown.length, 0);
 
     return sentences
-        .map((said) => ({ said, ...readSpokenWork(said, items) }))
+        .map((said) => ({ said, orders: readSpokenWork(said, items) }))
         .reduce((best, reading) => (sense(reading) > sense(best) ? reading : best));
 }
 
@@ -290,8 +351,12 @@ const latin = (text) => text.replace(/[٠-٩]/g, (digit) => String(digit.charCod
 /** The word itself first: «وسط» and «واحد» begin with a و of their own. */
 const withoutAnd = (word) => (word.startsWith('و') && word.length > 2 ? [word, word.slice(1)] : [word]);
 
-/** «لكمال» = على كمال, «للحلاق» and «عالحلاق» = على الحلاق. */
+/** «لكمال» = على كمال, «للحلاق» and «عالحلاق» = على الحلاق; with a و too, unless it may be a name (وليد). */
 function nameAfterTo({ raw, word }) {
+    if (/^و(لل|عال|ل.{4})/.test(word)) {
+        return nameAfterTo({ raw: raw.slice(1), word: word.slice(1) });
+    }
+
     if (/^(لل|عال)..+/.test(word)) {
         const rest = raw.replace(/^(لل|عال)/, 'ال');
 
