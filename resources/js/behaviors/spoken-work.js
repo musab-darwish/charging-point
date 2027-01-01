@@ -1,0 +1,431 @@
+import { normalizeSearch } from './search-text.js';
+
+/**
+ * Reads a spoken sentence like «سجل 3 جوالات وشراب على كمال» into the work it
+ * asks for, by plain rules: numbers, the price list's own names, and whose
+ * account. It never guesses: what could be two items comes back as choices, and
+ * what it didn't understand comes back in `unknown` for the user to see.
+ * tests/Fixtures/spoken-work.json holds the sentences it must understand.
+ */
+
+/** Said around the work, and no part of it. */
+const FILLER = /^(و|(سجل|ضيف|اضف|حط|اكتب|نزل|زيد|قيد)(لي|ي|ت)?|لي|له|لو|سمحت|كمان|برضه|بعدين|ثم|معه|معاه|طيب|يلا|بدي)$/;
+
+/** What comes before the customer's name. */
+const ON = ['علي', 'ع', 'عند', 'باسم'];
+
+const PAID = ['واصل', 'كاش', 'نقدا', 'مدفوع', 'دفع'];
+
+const SHEKEL = ['شيكل', 'شيقل', 'شواكل', 'شواقل'];
+const TWO_SHEKELS = ['شيكلين', 'شيقلين'];
+
+/** The same thing by other names; any of them may be the one on the price list. */
+const SAME_NOUN = [
+    ['جوال', 'موبايل', 'تلفون', 'محمول'],
+    ['بوربانك', 'باوربانك', 'باوربنك', 'بوربنك', 'باور'],
+    ['لابتوب', 'لاب'],
+    ['مي', 'ميه', 'مويه'],
+];
+
+const SAME_WORD = [
+    ['بدون', 'بلا'],
+    ['شاحن', 'شواحن'],
+    ['صغير', 'صغيره', 'صغار', 'زغيره', 'زغار'],
+    ['كبير', 'كبيره', 'كبار'],
+    ['وسط', 'متوسط', 'متوسطه'],
+];
+
+/** Written apart but one word: [first, beginning of the second, as one]. */
+const JOINED = [
+    [/^(و?)(باور|بور)$/, /^(بانك|بنك)/, null],
+    [/^(و?)لاب$/, /^توب/, null],
+    [/^(و?)من$/, /^غير$/, 'بدون'],
+];
+
+const NUMBERS = new Map(
+    [
+        [1, 'واحد واحده وحده'],
+        [2, 'اثنين اتنين تنين ثنتين تنتين اثنان'],
+        [3, 'ثلاث ثلاثه تلات تلاته تلت ثلث'],
+        [4, 'اربع اربعه'],
+        [5, 'خمس خمسه'],
+        [6, 'ست سته'],
+        [7, 'سبع سبعه'],
+        [8, 'ثمان ثماني ثمانيه تمان تمنيه تمانيه تمن ثمن'],
+        [9, 'تسع تسعه'],
+        [10, 'عشر عشره'],
+        [11, 'احدعش احدعشر حداعش حداشر'],
+        [12, 'اثناعش اثناعشر اطنعش طنعش اتناشر'],
+        [13, 'ثلاثطعش تلتطعش تلاتاشر'],
+        [14, 'اربعطعش اربعتاشر'],
+        [15, 'خمسطعش خمستاشر'],
+        [16, 'سطعش ستاشر'],
+        [17, 'سبعطعش سبعتاشر'],
+        [18, 'ثمنطعش تمنطعش تمنتاشر'],
+        [19, 'تسعطعش تسعتاشر'],
+        [20, 'عشرين'],
+        [30, 'ثلاثين تلاتين'],
+        [40, 'اربعين'],
+        [50, 'خمسين'],
+        [60, 'ستين'],
+        [70, 'سبعين'],
+        [80, 'ثمانين تمانين'],
+        [90, 'تسعين'],
+        [100, 'مئه'],
+    ].flatMap(([value, said]) => said.split(' ').map((word) => [word, value])),
+);
+
+/**
+ * @param {string} said
+ * @param {{id: number, name: string}[]} items the price list
+ * @returns {{
+ *   lines: {item: object|null, choices: object[], quantity: number, price: number|null}[],
+ *   customer: string, paid: boolean, unknown: string[],
+ * }} a line has either its item, or the choices it could be
+ */
+export function readSpokenWork(said, items) {
+    const words = splitWords(said);
+    const catalogue = items.map(describeItem);
+    const lines = [];
+    const name = [];
+    const unknown = [];
+    let paid = false;
+    let price = null;
+    let i = 0;
+
+    const word = (index) => words[index]?.word ?? '';
+    const raw = (from, to) => words.slice(from, to).map((part) => part.raw).join(' ');
+
+    /** Words missed in a row are shown as one. */
+    const miss = (from, to) => {
+        const last = unknown.at(-1);
+
+        if (last?.to === from) {
+            last.to = to;
+        } else {
+            unknown.push({ from, to });
+        }
+
+        i = to;
+    };
+
+    const isOn = (index) => ON.includes(word(index)) && index + 1 < words.length;
+
+    /** «على الحساب» is how it is paid, not who owes it. */
+    const isOnAccount = (index) => ON.includes(word(index)) && ['الحساب', 'حسابه', 'حسابها'].includes(word(index + 1));
+
+    /**
+     * A quantity (if any) and an item, like «3 جوالات»; the word may carry a و.
+     * An item without its noun («بدون شاحن») only starts a list or follows a و.
+     */
+    const readLine = (index, { inName = false } = {}) => {
+        for (const first of withoutAnd(word(index))) {
+            const headless = !inName && (lines.length === 0 || first !== word(index) || word(index - 1) === 'و');
+            const number = readNumber(words, index, first);
+            const quantity = number && Number.isInteger(number.value) && number.value > 0 ? number.value : null;
+            const at = quantity ? number.next : index;
+            const found = readItem(words, at, quantity ? word(at) : first, catalogue, headless);
+
+            if (found) {
+                return { ...found, quantity: quantity ?? found.quantity };
+            }
+        }
+
+        return null;
+    };
+
+    const readName = () => {
+        if (['حساب', 'الزبون'].includes(word(i)) && i + 1 < words.length) {
+            i++;
+        }
+
+        while (i < words.length) {
+            const startsWithAnd = word(i).startsWith('و');
+            // «على كمال بدون شاحن»: about the phone, and it changes the price, so it must not pass as his name.
+            const ended = name.length > 0 && (sameWord(word(i), 'بدون') || withoutAnd(word(i)).some((part) => PAID.includes(part)) || isOnAccount(i) || readPrice(words, i));
+
+            // Once there is work, only «و» can bring more of it: a name may have any word in it.
+            const more = startsWithAnd || lines.length === 0;
+            const at = word(i) === 'و' ? i + 1 : i;
+
+            if (ended || (name.length > 0 && more && readLine(at, { inName: true }))) {
+                return;
+            }
+
+            name.push(words[i++].raw);
+        }
+    };
+
+    while (i < words.length) {
+        if (isOnAccount(i)) {
+            i += 2;
+            continue;
+        }
+
+        if (isOn(i)) {
+            if (name.length > 0) {
+                // A second customer: one sentence is one customer's work.
+                miss(i, words.length);
+                continue;
+            }
+
+            i++;
+            readName();
+            continue;
+        }
+
+        const line = readLine(i);
+
+        if (line) {
+            i = line.next;
+            const own = readPrice(words, i);
+
+            if (own && line.quantity === 1) {
+                line.price = own.value;
+                i = own.next;
+            }
+
+            lines.push({ item: line.item, choices: line.choices, quantity: line.quantity, price: line.price ?? null });
+            continue;
+        }
+
+        const cost = readPrice(words, i);
+
+        if (cost) {
+            price = { value: cost.value, from: i, to: cost.next };
+            i = cost.next;
+            continue;
+        }
+
+        if (withoutAnd(word(i)).some((part) => PAID.includes(part))) {
+            paid = true;
+            i++;
+            continue;
+        }
+
+        const to = name.length === 0 ? nameAfterTo(words[i]) : null;
+
+        if (FILLER.test(word(i))) {
+            i++;
+        } else if (to) {
+            words[i] = to;
+            readName();
+        } else {
+            miss(i, i + 1);
+        }
+    }
+
+    // A price at the end is the item's only when there is one of one item: «جوالين بثلاثة» may be for both or each.
+    if (price && lines.length === 1 && lines[0].quantity === 1 && lines[0].price === null) {
+        lines[0].price = price.value;
+    } else if (price) {
+        unknown.push(price);
+    }
+
+    return {
+        lines,
+        customer: name.join(' '),
+        paid,
+        unknown: unknown.sort((a, b) => a.from - b.from).map(({ from, to }) => raw(from, to)),
+    };
+}
+
+/** Each word as it was said (for names) and as it is compared. */
+function splitWords(said) {
+    const parts = (String(said ?? '').match(/[\d٠-٩]+[.,٫][\d٠-٩]+|[\d٠-٩]+(?=[ء-ي])|[\p{L}\p{M}\p{N}ـ]+/gu) ?? [])
+        .map((raw) => ({ raw, word: /[.,٫]/.test(raw) ? latin(raw).replace(/[,٫]/, '.') : normalizeSearch(raw) }))
+        .filter(({ word }) => word !== '');
+
+    return parts.reduce((words, part) => {
+        const before = words.at(-1);
+        const joined = before && JOINED.find(([first, second]) => first.test(before.word) && second.test(part.word));
+
+        if (joined) {
+            const and = before.word.match(joined[0])[1];
+
+            words[words.length - 1] = { raw: `${before.raw} ${part.raw}`, word: joined[2] ? and + joined[2] : before.word + part.word };
+        } else {
+            words.push(part);
+        }
+
+        return words;
+    }, []);
+}
+
+const latin = (text) => text.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+
+/** The word itself first: «وسط» and «واحد» begin with a و of their own. */
+const withoutAnd = (word) => (word.startsWith('و') && word.length > 2 ? [word, word.slice(1)] : [word]);
+
+/** «لكمال» = على كمال, «للحلاق» and «عالحلاق» = على الحلاق. */
+function nameAfterTo({ raw, word }) {
+    if (/^(لل|عال)..+/.test(word)) {
+        const rest = raw.replace(/^(لل|عال)/, 'ال');
+
+        return { raw: rest, word: normalizeSearch(rest) };
+    }
+
+    return word.startsWith('ل') && word.length > 3 ? { raw: raw.slice(1), word: word.slice(1) } : null;
+}
+
+/** A number in digits or words, from `index` on; `first` is that word without its و. */
+function readNumber(words, index, first = words[index]?.word) {
+    if (/^\d+(\.\d+)?$/.test(first ?? '')) {
+        return { value: Number(first), next: index + 1 };
+    }
+
+    const value = NUMBERS.get(first);
+
+    if (value === undefined) {
+        return null;
+    }
+
+    const after = words[index + 1]?.word ?? '';
+
+    if (value < 10 && ['عشر', 'عشره'].includes(after)) {
+        return { value: value + 10, next: index + 2 };
+    }
+
+    const tens = after.startsWith('و') ? NUMBERS.get(after.slice(1)) : undefined;
+
+    return value < 10 && tens >= 20 && tens < 100 ? { value: value + tens, next: index + 2 } : { value, next: index + 1 };
+}
+
+/** «بثلاثة», «ب 3», «3 شيكل», «بشيكلين ونص». */
+function readPrice(words, index) {
+    const first = words[index]?.word ?? '';
+    const by = first.startsWith('ب');
+    const amount = by ? first.slice(1) : first;
+    const at = amount === '' ? index + 1 : index;
+    let price = null;
+
+    if (TWO_SHEKELS.includes(amount) || (by && SHEKEL.includes(amount))) {
+        price = { value: TWO_SHEKELS.includes(amount) ? 2 : 1, next: index + 1 };
+    } else if (first !== '') {
+        const number = readNumber(words, at, amount || undefined);
+
+        price = number && (by || SHEKEL.includes(words[number.next]?.word)) ? number : null;
+    }
+
+    if (!price) {
+        return null;
+    }
+
+    let { value, next } = price;
+
+    for (let more = 0; more < 2; more++) {
+        const word = words[next]?.word;
+
+        if (word === 'ونص' || word === 'وربع') {
+            value += word === 'ونص' ? 0.5 : 0.25;
+            next++;
+        } else if (SHEKEL.includes(word)) {
+            next++;
+        }
+    }
+
+    return { value, next };
+}
+
+/** «بطارية 18A» is a بطاريه, told from the others by 18. */
+function describeItem(item) {
+    const [noun, ...rest] = splitWords(item.name).map(({ word }) => sizeOf(word));
+    const or = rest.indexOf('او');
+
+    return {
+        item,
+        noun,
+        rest: rest.filter((word) => word !== 'او'),
+        // What the item is called for short: «مي» or «عصير», «ثلج», «بدون شاحن».
+        short: [rest[0], or >= 0 ? rest[or + 1] : undefined].filter((word) => word && !/^\d/.test(word)),
+    };
+}
+
+const sizeOf = (word) => word.replace(/^(\d+)(a|امبير)$/, '$1');
+
+/**
+ * The item at `index`, by its noun and then the words that tell it from others
+ * with the same noun. Without the noun only when `headless` («واثنين بدون شاحن»).
+ */
+function readItem(words, index, first, catalogue, headless) {
+    let count = null;
+    let group = catalogue.filter(({ noun }) => {
+        const found = countOf(first, noun);
+        count ??= found;
+
+        return found !== null;
+    });
+    let next = index + 1;
+    const named = group.length > 0;
+
+    if (!named) {
+        group = headless ? catalogue.filter(({ short }) => short.some((word) => sameWord(first, word) || countOf(first, word) !== null)) : [];
+
+        if (group.length === 0) {
+            return null;
+        }
+
+        next = index;
+        count = 1;
+    } else {
+        // «جوال واحد», «جوالين اثنين»: the number only repeats it.
+        const again = readNumber(words, next);
+
+        if (again && again.value === count && !SHEKEL.includes(words[again.next]?.word)) {
+            next = again.next;
+        }
+    }
+
+    const told = [];
+
+    while (next < words.length) {
+        const size = readNumber(words, next);
+        const word = next === index ? first : size ? String(size.value) : sizeOf(words[next].word);
+        const matching = group.filter(({ rest }) => rest.some((part) => !told.includes(part) && sameWord(word, part)));
+
+        if (matching.length === 0) {
+            break;
+        }
+
+        told.push(...matching[0].rest.filter((part) => sameWord(word, part)));
+        group = matching;
+        next = size && next !== index ? size.next : next + 1;
+
+        if (words[next]?.word === 'امبير') {
+            next++;
+        }
+    }
+
+    // With its charger is the plain item, unless the price list says otherwise.
+    if (told.length === 0 && words[next]?.word === 'مع' && sameWord(words[next + 1]?.word ?? '', 'شاحن')) {
+        next += 2;
+    }
+
+    // «بطارية» is the item called just that, if there is one; «مي» alone is any of them.
+    const exact = group.filter(({ rest }) => named && rest.length === told.length);
+    const found = (exact.length > 0 ? exact : group).map(({ item }) => item);
+
+    return { item: found.length === 1 ? found[0] : null, choices: found.length === 1 ? [] : found, quantity: count, next };
+}
+
+const sameWord = (word, other) => word === other || SAME_WORD.some((same) => same.includes(word) && same.includes(other));
+
+/** How many a noun says by itself: جوال 1, جوالين 2, جوالات 1 (the number comes before it); null for another noun. */
+function countOf(said, noun) {
+    const word = said.startsWith('ال') && said.length > 4 ? said.slice(2) : said;
+
+    for (const name of SAME_NOUN.find((same) => same.includes(noun)) ?? [noun]) {
+        const stem = name.endsWith('ه') ? name.slice(0, -1) : name;
+        const joint = name.endsWith('ه') ? `${stem}ت` : stem;
+
+        if ([`${joint}ين`, `${joint}ان`].includes(word)) {
+            return 2;
+        }
+
+        if ([name, `${stem}ات`].includes(word)) {
+            return 1;
+        }
+    }
+
+    return null;
+}
