@@ -25,6 +25,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserStatusController;
 use App\Http\Controllers\WorkController;
+use App\Http\Controllers\WorkGroupController;
 use App\Models\CustomerMerge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/day/{date}', [DayController::class, 'show'])->where('date', '\d{4}-\d{2}-\d{2}')->name('day.show');
 
     Route::post('/work', [WorkController::class, 'store'])->name('work.store');
+    Route::post('/work/group', WorkGroupController::class)->name('work.group');
     Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
     Route::post('/transactions/{transaction}/reverse', [ReversalController::class, 'store'])->name('transactions.reverse');
 

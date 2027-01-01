@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasWorkItems;
 use App\Models\Customer;
 use App\Models\PriceItem;
 use App\Models\Socket;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Validator;
  */
 class RecordWorkRequest extends FormRequest
 {
+    use HasWorkItems;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -33,18 +36,8 @@ class RecordWorkRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $items = collect($this->input('items', []))
-            ->map(fn ($item) => [
-                'price_item_id' => ($item['price_item_id'] ?? null) ?: null,
-                'description' => trim((string) ($item['description'] ?? '')),
-                'quantity' => $item['quantity'] ?? 1,
-                'unit_price' => Numbers::normalize($item['unit_price'] ?? null),
-            ])
-            ->values()
-            ->all();
-
         $this->merge([
-            'items' => $items,
+            'items' => $this->tidyItems($this->input('items')),
             'customer_id' => $this->input('customer_id') ?: null,
             'new_customer_name' => preg_replace('/\s+/u', ' ', trim((string) $this->input('new_customer_name'))) ?: null,
             'pay_now' => $this->boolean('pay_now'),
@@ -86,11 +79,7 @@ class RecordWorkRequest extends FormRequest
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'customer_id' => ['nullable', 'required_without:new_customer_name', 'integer', 'exists:customers,id'],
             'new_customer_name' => ['nullable', 'string', 'max:100', 'unique:customers,name'],
-            'items' => ['required', 'array', 'min:1', 'max:30'],
-            'items.*.price_item_id' => ['nullable', 'integer', 'exists:price_items,id'],
-            'items.*.description' => ['required', 'string', 'min:2', 'max:150', 'regex:/\p{L}/u'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
-            'items.*.unit_price' => ['required', 'numeric', 'gt:0', 'max:9999.99', 'decimal:0,2'],
+            ...$this->itemRules('items'),
             'pay_now' => ['boolean'],
             'socket_id' => ['nullable', 'integer', 'exists:sockets,id'],
             'device_note' => ['nullable', 'string', 'max:60'],
@@ -159,14 +148,8 @@ class RecordWorkRequest extends FormRequest
         return [
             'customer_id.required_without' => 'اختر زبوناً أو اكتب اسم زبون جديد.',
             'new_customer_name.unique' => 'يوجد زبون بهذا الاسم. اختره من البحث بدلاً من إضافته من جديد.',
-            'items.required' => 'أضف صنفاً واحداً على الأقل.',
-            'items.min' => 'أضف صنفاً واحداً على الأقل.',
-            'items.*.description.required' => 'اكتب وصف البند.',
-            'items.*.description.min' => 'اكتب وصفاً للبند بالكلمات، مثل: طحن سكر.',
-            'items.*.description.regex' => 'اكتب وصفاً للبند بالكلمات، مثل: طحن سكر.',
+            ...$this->itemMessages('items'),
             'items.*.unit_price.required' => 'اكتب سعر البند رقم :position.',
-            'items.*.unit_price.gt' => 'سعر البند يجب أن يكون أكبر من صفر.',
-            'items.*.unit_price.decimal' => 'يقبل السعر منزلتين عشريتين على الأكثر.',
             'socket_id.exists' => 'هذا الإبريز لم يعد موجوداً في رسم المحل.',
             'device_note.max' => 'وصف الجهاز طويل، اختصره إلى 60 حرفاً.',
             'date.before_or_equal' => 'لا يمكن تسجيل شغل في يوم لم يأتِ بعد.',
@@ -236,17 +219,6 @@ class RecordWorkRequest extends FormRequest
      */
     public function items(): array
     {
-        $priceItems = PriceItem::whereIn('id', collect($this->validated('items'))->pluck('price_item_id')->filter())->get()->keyBy('id');
-
-        return collect($this->validated('items'))
-            ->map(fn (array $item) => [
-                'price_item_id' => $item['price_item_id'] ? (int) $item['price_item_id'] : null,
-                'category' => $priceItems->get($item['price_item_id'])?->category ?? 'other',
-                'description' => $priceItems->get($item['price_item_id'])?->name ?? $item['description'],
-                'quantity' => (int) $item['quantity'],
-                'unit_price' => number_format((float) $item['unit_price'], 2, '.', ''),
-            ])
-            ->values()
-            ->all();
+        return $this->readyItems($this->validated('items'));
     }
 }
