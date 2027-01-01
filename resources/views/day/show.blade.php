@@ -16,7 +16,7 @@
 
         @include('day.partials.entry-form', ['day' => $sheet->day])
 
-        <section aria-labelledby="day-customers-title" class="min-w-0 max-lg:pb-20">
+        <section aria-labelledby="day-customers-title" class="min-w-0 max-lg:pb-36">
                 <div class="mb-3 flex items-baseline justify-between">
                     <h2 id="day-customers-title" class="text-lg font-extrabold">زبائن {{ $sheet->day->isToday() ? 'اليوم' : 'هذا اليوم' }}</h2>
                     @if ($sheet->rows->isNotEmpty())
@@ -58,12 +58,17 @@
             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             تسجيل شغل
         </button>
+        <button type="button" data-open-voice hidden aria-label="تسجيل شغل بالصوت" title="تسجيل شغل بالصوت"
+            class="fixed bottom-39 end-4 z-30 inline-flex size-14 items-center justify-center rounded-2xl border-2 border-brand bg-white text-brand shadow-xl shadow-ink/15 transition active:scale-[.97] lg:hidden">
+            <x-mic-icon class="size-7" />
+        </button>
         <button type="button" data-open-quick-sale
             class="fixed bottom-22 start-4 z-30 inline-flex h-14 items-center gap-2 rounded-2xl border-2 border-brand bg-white px-4 text-lg font-bold text-brand shadow-xl shadow-ink/15 transition active:scale-[.97] lg:hidden">
             <x-category-icon category="drink" class="size-6" />
             بيع سريع
         </button>
 
+        @include('day.partials.voice-dialog')
         @include('day.partials.quick-sale-dialog', ['day' => $sheet->day])
         @include('day.partials.payment-dialog', ['day' => $sheet->day])
         @include('day.partials.reverse-dialog')

@@ -48,3 +48,11 @@ test('the customer picker search returns customers with their balance', function
         ->assertJsonFragment(['name' => 'Sami Baker', 'balance' => '4.00'])
         ->assertJsonMissing(['name' => 'زبون عابر']);
 });
+
+test('work can be recorded by voice from the day page only', function () {
+    $this->actingAs(User::factory()->create());
+
+    // Hidden until the browser shows it can listen (voice-entry.js).
+    $this->get('/')->assertSee('data-voice-text', false)->assertSee('data-open-voice hidden', false);
+    $this->get('/sockets')->assertOk()->assertDontSee('data-voice-text', false);
+});

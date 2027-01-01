@@ -1,6 +1,8 @@
 import { leftToRight, searchRank } from './search-text';
+import { sureCustomer } from './spoken-work';
 
 const SEARCH_WAIT_MS = 200;
+const FIND_WAIT_MS = 5000;
 
 /**
  * The customer search: recent customers when empty, matches as you type,
@@ -129,15 +131,42 @@ export function createCustomerPicker(form, onChange) {
         box.hidden = likely.length === 0;
     };
 
-    const clear = () => {
+    const reset = (typed = '') => {
         chosen = null;
         idField.value = '';
         newField.value = '';
         chosenBox.hidden = true;
         searchBox.hidden = false;
-        input.value = '';
-        input.focus();
+        input.value = typed;
         onChange();
+    };
+
+    const clear = () => {
+        reset();
+        input.focus();
+    };
+
+    /** A name that was said: chosen when it is surely one customer, otherwise left in the box to pick from. */
+    const find = async (said) => {
+        reset(said);
+
+        if (!said) {
+            return;
+        }
+
+        const url = new URL(root.dataset.searchUrl, window.location.origin);
+        url.searchParams.set('q', said);
+
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(FIND_WAIT_MS) });
+            const sure = sureCustomer([...(await response.json()), ...(walkIn ? [walkIn] : [])], said);
+
+            if (sure) {
+                choose(sure);
+            }
+        } catch {
+            // No connection: the name stays in the box.
+        }
     };
 
     input.addEventListener('focus', search);
@@ -182,7 +211,7 @@ export function createCustomerPicker(form, onChange) {
     input.addEventListener('blur', () => setTimeout(close, 100));
     root.querySelector('[data-change-customer]').addEventListener('click', clear);
 
-    return { chosen: () => chosen, choose };
+    return { chosen: () => chosen, choose, find };
 }
 
 function headingElement(text) {

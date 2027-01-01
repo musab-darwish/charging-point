@@ -8,7 +8,8 @@ test('every page carries the browser safety headers', function () {
         $this->get($page)
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Referrer-Policy', 'same-origin');
+            ->assertHeader('Referrer-Policy', 'same-origin')
+            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     }
 
     $this->actingAs(User::factory()->create())->get('/')->assertHeader('X-Frame-Options', 'DENY');

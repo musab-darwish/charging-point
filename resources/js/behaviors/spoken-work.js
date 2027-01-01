@@ -1,4 +1,4 @@
-import { normalizeSearch } from './search-text.js';
+import { normalizeSearch, searchRank } from './search-text.js';
 
 /**
  * Reads a spoken sentence like «سجل 3 جوالات وشراب على كمال» into the work it
@@ -228,6 +228,39 @@ export function readSpokenWork(said, items) {
         paid,
         unknown: unknown.sort((a, b) => a.from - b.from).map(({ from, to }) => raw(from, to)),
     };
+}
+
+/**
+ * The one customer a spoken name surely means: the only one called exactly
+ * that, or the only one with its words. With two it could be, or a name only
+ * close to it, null: the user picks.
+ */
+export function sureCustomer(customers, said) {
+    const ranked = customers.map((customer) => ({ customer, rank: searchRank(customer.name, said) })).filter(({ rank }) => rank !== null);
+    const exact = ranked.filter(({ rank }) => rank === 0);
+    const found = exact.length > 0 ? exact : ranked.filter(({ rank }) => rank <= 2);
+
+    return said && found.length === 1 ? found[0].customer : null;
+}
+
+/**
+ * What was heard, from the browser's recognition results. Some phones repeat
+ * the sentence so far in each result instead of only what was added.
+ */
+export function heardText(results) {
+    return results
+        .map((result) => result[0].transcript.trim())
+        .reduce((text, part) => (normalizeSearch(part).startsWith(normalizeSearch(text)) ? part : `${text} ${part}`), '')
+        .trim();
+}
+
+/** The reading with most sense in it, of the sentences it may have been; the likeliest first. */
+export function bestReading(sentences, items) {
+    const sense = ({ lines, customer, unknown }) => (lines.length > 0 ? 2 : 0) + (customer ? 2 : 0) - unknown.length;
+
+    return sentences
+        .map((said) => ({ said, ...readSpokenWork(said, items) }))
+        .reduce((best, reading) => (sense(reading) > sense(best) ? reading : best));
 }
 
 /** Each word as it was said (for names) and as it is compared. */

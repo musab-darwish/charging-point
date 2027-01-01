@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { readSpokenWork } from '../../resources/js/behaviors/spoken-work.js';
+import { bestReading, heardText, readSpokenWork, sureCustomer } from '../../resources/js/behaviors/spoken-work.js';
 
 const { items: names, cases } = JSON.parse(readFileSync(new URL('../Fixtures/spoken-work.json', import.meta.url), 'utf8'));
 const items = names.map((name, index) => ({ id: index + 1, name, price: '1.00' }));
@@ -24,4 +24,32 @@ test('an item called by its full name wins over a shorter one', () => {
 
     assert.deepEqual(read('جوال مع شاحن على حمزة'), ['1 جوال مع شاحن']);
     assert.deepEqual(read('جوال على حمزة'), ['1 جوال مع شاحن | جوال بدون شاحن']);
+});
+
+test('a spoken name is a customer only when it can be no one else', () => {
+    const list = ['كمال البستاني', 'كمال الحداد', 'حمزة', 'أبو حمزة', 'إسلام النورس', 'الزبون العابر'].map((name) => ({ name }));
+    const sure = (said) => sureCustomer(list, said)?.name ?? null;
+
+    assert.equal(sure('كمال البستاني'), 'كمال البستاني');
+    assert.equal(sure('البستاني'), 'كمال البستاني');
+    assert.equal(sure('حمزه'), 'حمزة');
+    assert.equal(sure('اسلام'), 'إسلام النورس');
+    assert.equal(sure('العابر'), 'الزبون العابر');
+    assert.equal(sure('كمال'), null);
+    assert.equal(sure('اسلام النرس'), null);
+    assert.equal(sure('سعيد'), null);
+    assert.equal(sure(''), null);
+});
+
+test('the heard text is the sentence once, however the phone sends it', () => {
+    const results = (...texts) => texts.map((transcript) => [{ transcript }]);
+
+    assert.equal(heardText(results('سجل جوال', ' على حمزة')), 'سجل جوال على حمزة');
+    assert.equal(heardText(results('سجل', 'سجل جوال', 'سجل جوال على حمزة')), 'سجل جوال على حمزة');
+    assert.equal(heardText([]), '');
+});
+
+test('of the sentences it may have been, the one that makes sense is used', () => {
+    assert.equal(bestReading(['سجل جمال على حمزة', 'سجل جوال على حمزة'], items).said, 'سجل جوال على حمزة');
+    assert.equal(bestReading(['جوال على حمزة', 'جوالين على حمزة'], items).said, 'جوال على حمزة');
 });

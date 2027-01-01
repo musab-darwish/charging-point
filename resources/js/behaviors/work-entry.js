@@ -6,6 +6,9 @@ const MAX_QUANTITY = 99;
 /** Open the window for a device going on an empty socket ({ id, label }); see shop-map.js. */
 export let openEntryOnSocket = () => {};
 
+/** Start the window over with work that was said, ready to open; see voice-entry.js. Null on pages without the window. */
+export let fillEntry = null;
+
 /**
  * Today's work form, in a dialog: pick a customer, tap items to build the
  * list, then record it (on account, or paid on the spot). Full screen on a
@@ -75,6 +78,10 @@ export function initWorkEntry() {
             event.preventDefault();
             event.stopImmediatePropagation();
 
+            if (problem.field === 'items') {
+                form.removeAttribute('data-brief');
+            }
+
             if (problem.field === 'customer') {
                 pickerRoot.dataset.missing = 'true';
             } else if (problem.field === 'one_time') {
@@ -111,6 +118,18 @@ export function initWorkEntry() {
     const modal = createModal(panel, form, picker, setSocket);
 
     openEntryOnSocket = (socket) => modal.open(socket);
+
+    fillEntry = async ({ lines, customer }) => {
+        cart.clear();
+        oneTimeToggle.checked = false;
+        lines.forEach(({ item, quantity, price }) => cart.addItem(item, { quantity, unitPrice: price }));
+        form.toggleAttribute('data-brief', lines.length > 0);
+        await picker.find(customer);
+
+        return { addItem: cart.addItem, open: () => modal.open() };
+    };
+
+    form.querySelector('[data-show-items]').addEventListener('click', () => form.removeAttribute('data-brief'));
 
     // An Enter key in a field must never submit the form by surprise.
     form.addEventListener('keydown', (event) => {
@@ -196,6 +215,12 @@ function findProblem(form, picker) {
 
     if (onSocket && picker.chosen().walkIn && !oneTime.checked) {
         return { field: 'line', message: 'الجهاز على الإبريز يحتاج اسم صاحبه. اختر زبوناً، أو علّم «لمرة واحدة» واكتب اسمه.', input: oneTime };
+    }
+
+    const unsettled = form.querySelector('[data-heard-choice] button');
+
+    if (unsettled) {
+        return { field: 'choice', message: 'حدّد الصنف المقصود من الخيارات، أو تجاهله.', input: unsettled };
     }
 
     const lines = [...form.querySelectorAll('[data-line]')];
@@ -332,31 +357,38 @@ function createCart(panel, form, onChange) {
         return line;
     };
 
-    const addItem = (item) => {
+    const addItem = (item, { quantity = 1, unitPrice = null } = {}) => {
         // Tapping the same item again raises its quantity.
         const existing = [...list.querySelectorAll('[data-line]')].find(
             (line) => line.dataset.itemId === String(item.id),
         );
 
         if (existing) {
-            existing.querySelector('[data-qty-up]').click();
+            const field = existing.querySelector('[data-field="quantity"]');
+            field.value = Math.min(MAX_QUANTITY, (toNumber(field.value) || 1) + quantity);
+            recalculate();
             existing.classList.remove('animate-rise');
             void existing.offsetWidth;
             existing.classList.add('animate-rise');
             return;
         }
 
-        const line = addLine(item);
+        const line = addLine({ ...item, quantity: Math.min(MAX_QUANTITY, quantity), unitPrice });
 
         // An item without a fixed price asks for one right away.
-        if (item.price === null) {
+        if (item.price === null && unitPrice === null) {
             line.querySelector('[data-field="unit_price"]').focus();
         }
     };
 
     const addFree = () => addLine({}).querySelector('[data-field="description"]').focus();
 
-    return { addItem, addFree, addLine, count: () => list.children.length };
+    const clear = () => {
+        list.replaceChildren();
+        recalculate();
+    };
+
+    return { addItem, addFree, addLine, clear, count: () => list.children.length };
 }
 
 /**

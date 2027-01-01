@@ -32,6 +32,7 @@
     --animate-drop: drop 260ms var(--ease-out-soft) both;
     --animate-sheet-up: sheet-up 320ms var(--ease-out-soft) both;
     --animate-spin-fast: spin 0.7s linear infinite;
+    --animate-listen: listen 1.6s ease-out infinite;
     --animate-draw: draw 900ms var(--ease-out-soft) 150ms both;
     --animate-pop: pop 420ms var(--ease-out-soft) 700ms both;
 
@@ -53,6 +54,12 @@
     @keyframes sheet-up {
         from { transform: translateY(100%); }
         to { transform: none; }
+    }
+
+    /* The microphone is open: a ring going out from it */
+    @keyframes listen {
+        from { opacity: 0.35; transform: none; }
+        to { opacity: 0; transform: scale(1.7); }
     }
 
     @keyframes draw {

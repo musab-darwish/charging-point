@@ -18,7 +18,7 @@
     data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'one_time_name', 'one_time_phone', 'items', 'items.*', 'date', 'socket_id', 'device_note']) && old('date') ? 'true' : 'false' }}"
     class="m-0 h-dvh max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45 lg:m-auto lg:h-[min(100dvh-3rem,54rem)] lg:w-[min(100%-3rem,78rem)]">
     <form method="POST" action="{{ route('work.store') }}" data-submit-lock data-stay data-work-form data-old='{{ json_encode($oldState) }}'
-        class="flex h-full flex-col overflow-hidden bg-sheet max-lg:animate-sheet-up lg:animate-drop lg:rounded-3xl lg:border lg:border-rule lg:bg-white lg:shadow-2xl lg:shadow-ink/25">
+        class="group/entry flex h-full flex-col overflow-hidden bg-sheet max-lg:animate-sheet-up lg:animate-drop lg:rounded-3xl lg:border lg:border-rule lg:bg-white lg:shadow-2xl lg:shadow-ink/25">
         @csrf
         <input type="hidden" name="date" value="{{ $day->format('Y-m-d') }}">
         <input type="hidden" name="form_token" value="{{ $workToken }}">
@@ -42,6 +42,20 @@
         <div class="min-h-0 flex-1 max-lg:overflow-y-auto max-lg:pb-52 lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
             {{-- Customer and items --}}
             <div class="space-y-5 px-5 py-5 lg:overflow-y-auto">
+                {{-- Filled in by voice: what was heard, and what is left to settle (voice-entry.js) --}}
+                <div data-heard hidden class="flex flex-col gap-3 rounded-xl border border-rule bg-paper/60 p-3">
+                    <div class="flex items-center gap-3">
+                        <p class="min-w-0 flex-1"><span class="block text-xs font-bold text-ink-muted">ما سُمع</span> <span data-heard-text class="font-bold"></span></p>
+                        <button type="button" data-open-voice class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-rule-strong bg-white px-3 text-sm font-bold transition hover:bg-paper active:scale-[.97]">
+                            <x-mic-icon class="size-5" />
+                            إعادة
+                        </button>
+                    </div>
+                    <p data-heard-unknown hidden class="rounded-lg bg-debit-soft px-3 py-2 text-sm font-bold text-debit"></p>
+                    <div data-heard-choices class="space-y-3 empty:hidden"></div>
+                    <p data-heard-paid hidden class="text-sm font-bold text-credit">قيل إنه دفع: اضغط «تسجيل وواصل».</p>
+                </div>
+
                 @include('partials.customer-picker', ['pickerId' => 'entry', 'walkIn' => $walkIn])
 
                 {{-- Opened from an empty socket on the shop map (sent only then) --}}
@@ -97,6 +111,13 @@
                     </div>
                 </div>
 
+                {{-- On a phone, after voice, the receipt comes right under the customer; the items are a tap away --}}
+                <button type="button" data-show-items class="hidden h-11 items-center gap-2 rounded-xl border border-rule-strong bg-white px-4 text-sm font-bold transition active:scale-[.97] max-lg:group-data-brief/entry:inline-flex">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    إضافة أصناف أخرى
+                </button>
+
+                <div class="space-y-5 max-lg:group-data-brief/entry:hidden">
                 @if ($priceGroups->isEmpty())
                     <p class="rounded-xl border border-dashed border-rule-strong px-4 py-3 text-sm text-ink-muted">
                         لا توجد أصناف بعد.
@@ -137,6 +158,7 @@
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                     بند آخر (شغلة ليست في القائمة)
                 </button>
+                </div>
             </div>
 
             {{-- The receipt --}}

@@ -26,6 +26,7 @@ import { initShopMap } from './behaviors/shop-map';
 import { initSocketPicker } from './behaviors/socket-picker';
 import { initStayingForms } from './behaviors/stay';
 import { initSubmitLocks } from './behaviors/submit-lock';
+import { initVoiceEntry } from './behaviors/voice-entry';
 import { initWorkEntry } from './behaviors/work-entry';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -39,6 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initLivePage();
     initLiveSearch();
     initWorkEntry();
+    initVoiceEntry();
     initQuickSale();
     initPaymentDialog();
     initMergeCustomers();

@@ -19,6 +19,10 @@
         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         تسجيل شغل
     </button>
+    <button type="button" data-open-voice hidden aria-label="تسجيل شغل بالصوت" title="تسجيل شغل بالصوت"
+        class="hidden size-12 items-center justify-center rounded-xl border-2 border-brand bg-white text-brand transition duration-150 hover:bg-brand-soft active:scale-[.97] lg:inline-flex">
+        <x-mic-icon class="size-6" />
+    </button>
     <button type="button" data-open-quick-sale
         class="hidden h-12 items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 text-lg font-bold text-brand transition duration-150 hover:bg-brand-soft active:scale-[.97] lg:inline-flex">
         <x-category-icon category="drink" class="size-5" />

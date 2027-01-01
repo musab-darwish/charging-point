@@ -9,7 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Browser safety headers on every page: never shown inside another site's
  * frame, no guessing file types, the app's addresses not passed to other
- * sites (WhatsApp links), and no camera, microphone or location.
+ * sites (WhatsApp links), no camera or location, and the microphone only for
+ * this app's own pages (recording work by voice).
  */
 class SecurityHeaders
 {
@@ -20,7 +21,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'same-origin');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
 
         return $response;
     }
