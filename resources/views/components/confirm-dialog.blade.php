@@ -11,7 +11,7 @@
         </span>
 
         <h2 id="confirm-dialog-title" data-confirm-title class="mt-6 text-2xl font-extrabold">تأكيد</h2>
-        <p data-confirm-message class="mx-auto mt-3 max-w-xs leading-relaxed text-ink-muted"></p>
+        <p data-confirm-message class="mx-auto mt-3 max-w-xs whitespace-pre-line leading-relaxed text-ink-muted"></p>
 
         <div class="mt-8 grid grid-cols-2 gap-3">
             <button type="button" data-confirm-cancel autofocus class="inline-flex h-12 items-center justify-center rounded-xl border-2 border-rule-strong font-bold text-ink transition duration-150 hover:bg-paper active:scale-[.97]">إلغاء</button>

@@ -284,9 +284,10 @@ function findOneTimeProblem(form, picker) {
 }
 
 /**
- * The list of items being recorded, with quantity and price per line.
+ * The list of items being recorded, with quantity and price per line. Its
+ * fields are sent under `name`; `panel` holds the template of a line.
  */
-function createCart(panel, form, onChange) {
+export function createCart(panel, form, onChange, name = 'items') {
     const list = form.querySelector('[data-cart]');
     const empty = form.querySelector('[data-cart-empty]');
     const totalEl = form.querySelector('[data-cart-total]');
@@ -310,13 +311,13 @@ function createCart(panel, form, onChange) {
         onChange();
     };
 
-    const addLine = ({ id = null, name = '', price = null, description = null, quantity = 1, unitPrice = null }) => {
+    const addLine = ({ id = null, name: itemName = '', price = null, description = null, quantity = 1, unitPrice = null }) => {
         const line = template.content.firstElementChild.cloneNode(true);
         const index = nextIndex++;
         const field = (key) => line.querySelector(`[data-field="${key}"]`);
 
         line.querySelectorAll('[data-field]').forEach((input) => {
-            input.name = `items[${index}][${input.dataset.field}]`;
+            input.name = `${name}[${index}][${input.dataset.field}]`;
         });
 
         field('price_item_id').value = id ?? '';
@@ -327,9 +328,9 @@ function createCart(panel, form, onChange) {
         const descriptionInput = field('description');
 
         if (id) {
-            nameEl.textContent = name;
+            nameEl.textContent = itemName;
             descriptionInput.type = 'hidden';
-            descriptionInput.value = name;
+            descriptionInput.value = itemName;
         } else {
             nameEl.remove();
             descriptionInput.value = description ?? '';
@@ -388,7 +389,15 @@ function createCart(panel, form, onChange) {
         recalculate();
     };
 
-    return { addItem, addFree, addLine, clear, count: () => list.children.length };
+    /** The lines as they are now, to put in another cart. */
+    const lines = () =>
+        [...list.querySelectorAll('[data-line]')].map((line) => {
+            const value = (key) => line.querySelector(`[data-field="${key}"]`).value;
+
+            return { id: Number(value('price_item_id')) || null, name: value('description'), description: value('description'), quantity: toNumber(value('quantity')) || 1, unitPrice: value('unit_price') };
+        });
+
+    return { addItem, addFree, addLine, clear, lines, count: () => list.children.length };
 }
 
 /**

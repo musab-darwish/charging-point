@@ -27,6 +27,7 @@ import { initSocketPicker } from './behaviors/socket-picker';
 import { initStayingForms } from './behaviors/stay';
 import { initSubmitLocks } from './behaviors/submit-lock';
 import { initVoiceEntry } from './behaviors/voice-entry';
+import { initWorkGroup } from './behaviors/work-group';
 import { initWorkEntry } from './behaviors/work-entry';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -40,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initLivePage();
     initLiveSearch();
     initWorkEntry();
+    initWorkGroup();
     initVoiceEntry();
     initQuickSale();
     initPaymentDialog();

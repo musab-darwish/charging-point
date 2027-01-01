@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bestReading, heardText, readSpokenWork, sureCustomer } from '../../resources/js/behaviors/spoken-work.js';
+import { addOrder, bestReading, heardText, readSpokenWork, sureCustomer } from '../../resources/js/behaviors/spoken-work.js';
 
 const { items: names, cases, several } = JSON.parse(readFileSync(new URL('../Fixtures/spoken-work.json', import.meta.url), 'utf8'));
 const items = names.map((name, index) => ({ id: index + 1, name, price: '1.00' }));
@@ -36,14 +36,15 @@ test('an item called by its full name wins over a shorter one', () => {
 });
 
 test('a spoken name is a customer only when it can be no one else', () => {
-    const list = ['كمال البستاني', 'كمال الحداد', 'حمزة', 'أبو حمزة', 'إسلام النورس', 'الزبون العابر'].map((name) => ({ name }));
+    const list = ['كمال البستاني', 'كمال الحداد', 'حمزة', 'أبو حمزة', 'إسلام النورس', 'زبون عابر'].map((name) => ({ name }));
     const sure = (said) => sureCustomer(list, said)?.name ?? null;
 
     assert.equal(sure('كمال البستاني'), 'كمال البستاني');
     assert.equal(sure('البستاني'), 'كمال البستاني');
     assert.equal(sure('حمزه'), 'حمزة');
     assert.equal(sure('اسلام'), 'إسلام النورس');
-    assert.equal(sure('العابر'), 'الزبون العابر');
+    assert.equal(sure('العابر'), 'زبون عابر');
+    assert.equal(sure('العابد'), null);
     assert.equal(sure('كمال'), null);
     assert.equal(sure('اسلام النرس'), null);
     assert.equal(sure('سعيد'), null);
@@ -61,4 +62,17 @@ test('the heard text is the sentence once, however the phone sends it', () => {
 test('of the sentences it may have been, the one that makes sense is used', () => {
     assert.equal(bestReading(['سجل جمال على حمزة', 'سجل جوال على حمزة'], items).said, 'سجل جوال على حمزة');
     assert.equal(bestReading(['جوال على حمزة', 'جوالين على حمزة'], items).said, 'جوال على حمزة');
+});
+
+test('a pause in the middle of an order does not cut it in two', () => {
+    const heard = (...parts) => {
+        const orders = [];
+        parts.flatMap((part) => readSpokenWork(part, items)).forEach((order) => addOrder(orders, order));
+
+        return orders.map(({ customer, lines, paid }) => `${customer}: ${lines.map(written).join(' + ')}${paid ? '، واصل' : ''}`);
+    };
+
+    assert.deepEqual(heard('على كمال', 'جوالين', 'وشراب', 'على حمزة شراب'), ['كمال: 2 جوال + 1 شراب', 'حمزة: 1 شراب']);
+    assert.deepEqual(heard('سجل جوالين', 'على كمال', 'واصل'), ['كمال: 2 جوال، واصل']);
+    assert.deepEqual(heard('على كمال جوال', 'وجوالين على حمزة'), ['كمال: 1 جوال', 'حمزة: 2 جوال']);
 });

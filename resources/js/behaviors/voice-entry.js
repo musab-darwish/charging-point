@@ -1,11 +1,23 @@
-import { bestReading, heardText } from './spoken-work';
+import { choiceElement, missedText } from './item-choice';
+import { addOrder, bestReading, heardText } from './spoken-work';
 import { fillEntry } from './work-entry';
+import { openGroup } from './work-group';
 
 /** Palestinian Arabic first; the next when the browser doesn't know it. */
 const LANGUAGES = ['ar-PS', 'ar-JO', 'ar'];
 
 /** Sentences the browser may offer for what it heard. */
 const ALTERNATIVES = 5;
+
+/** Nothing heard this many times in a row: whoever was talking has left. */
+const MOST_SILENCES = 3;
+
+const MODE_KEY = 'voice-mode';
+
+const EXAMPLES = {
+    one: 'مثل: سجل 3 جوالات على أبو سامي',
+    several: 'مثل: على أبو سامي جوالين، وعلى حمزة شراب',
+};
 
 const PROBLEMS = {
     'not-allowed': 'الميكروفون غير مسموح لهذا الموقع. اسمح به من إعدادات الموقع في المتصفح، ثم أعد المحاولة.',
@@ -15,36 +27,51 @@ const PROBLEMS = {
 };
 
 /**
- * Recording work by voice: the browser turns the sentence into text,
- * spoken-work.js reads it, and the recording window opens filled in. Nothing
- * is recorded until the user presses one of its buttons.
+ * Recording work by voice: the browser turns speech into text, spoken-work.js
+ * reads it, and a window opens filled in. For one customer that is the usual
+ * recording window, at the first pause. For several it goes on listening
+ * until «تم», then opens the group window (work-group.js). Nothing is recorded
+ * until the user presses a button there.
  */
 export function initVoiceEntry() {
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
     const dialog = document.querySelector('[data-voice]');
 
-    if (!dialog || !fillEntry || !Recognition) {
+    if (!dialog || !fillEntry || !openGroup || !Recognition) {
         return;
     }
 
     const title = dialog.querySelector('[data-voice-title]');
     const text = dialog.querySelector('[data-voice-text]');
     const error = dialog.querySelector('[data-voice-error]');
-    const items = [...document.querySelectorAll('[data-work-form] [data-add-item]')].map((button) => JSON.parse(button.dataset.addItem));
-
+    const list = dialog.querySelector('[data-voice-orders]');
+    const modes = dialog.querySelector('[data-voice-modes]');
     const done = dialog.querySelector('[data-voice-done]');
     const again = dialog.querySelector('[data-voice-again]');
+    const entry = document.querySelector('[data-work-entry]');
+    const items = [...document.querySelectorAll('[data-work-form] [data-add-item]')].map((button) => JSON.parse(button.dataset.addItem));
 
     let recognition = null;
     let language = 0;
+    let several = false;
+    let orders = []; // Gathered so far, for several customers
+    let silences = 0;
+    let finishing = false;
 
     const show = (state, heading, problem = '') => {
         dialog.dataset.state = state;
         title.textContent = heading;
         error.textContent = problem;
         error.hidden = problem === '';
-        done.hidden = state === 'stopped';
         again.hidden = state !== 'stopped';
+        again.textContent = orders.length > 0 ? 'متابعة' : 'إعادة المحاولة';
+        done.hidden = state === 'stopped' && orders.length === 0;
+    };
+
+    const showOrders = () => {
+        list.hidden = orders.length === 0;
+        list.replaceChildren(...orders.map(orderElement));
+        list.lastElementChild?.scrollIntoView({ block: 'nearest' });
     };
 
     /** Whatever the recognition still has to say is no longer wanted. */
@@ -54,32 +81,66 @@ export function initVoiceEntry() {
         dropped?.abort();
     };
 
-    const use = async (sentences) => {
-        const { said, orders } = bestReading(sentences, items);
-        const [first = { lines: [], customer: '', unknown: [], paid: false }, ...others] = orders;
-        // One customer at a time for now: the others are shown as not taken.
-        const reading = { ...first, said, unknown: [...first.unknown, ...others.map((order) => order.said)] };
-
-        if (reading.lines.length === 0 && !reading.customer) {
-            show('stopped', 'لم يُفهم الكلام', 'لم يُعثر على صنف ولا على اسم زبون. اذكر الأصناف ثم «على» واسم الزبون.');
-            return;
-        }
-
+    const openWith = async (found, said) => {
         show('reading', 'لحظة…');
 
-        const { addItem, open } = await fillEntry({ ...reading, lines: reading.lines.filter(({ item }) => item) });
+        let open;
 
-        showHeard(reading, addItem);
+        if (several || found.length > 1) {
+            open = await openGroup(found);
+            entry.close();
+        } else {
+            const [order] = found;
+            const filled = await fillEntry({ ...order, lines: order.lines.filter(({ item }) => item) });
+
+            showHeard({ ...order, said }, filled.addItem);
+            open = filled.open;
+        }
 
         // Closed first: the window under it can't take the focus before that.
+        orders = [];
         dialog.close();
         open();
     };
 
-    const listen = () => {
+    const finish = () => {
+        if (orders.length > 0) {
+            openWith(orders);
+        } else {
+            show('stopped', 'لم يُسمع كلام', 'اذكر اسم الزبون وأصنافه، ثم اضغط «تم».');
+        }
+    };
+
+    /** What a pause in the talking left us with. */
+    const use = (sentences) => {
+        const { said, orders: found } = bestReading(sentences, items);
+        const useful = found.filter(({ lines, customer, paid }) => lines.length > 0 || customer || (paid && orders.length > 0));
+
+        if (!several) {
+            if (useful.length === 0) {
+                show('stopped', 'لم يُفهم الكلام', 'لم يُعثر على صنف ولا على اسم زبون. اذكر الأصناف ثم «على» واسم الزبون.');
+            } else {
+                openWith(useful, said);
+            }
+
+            return;
+        }
+
+        useful.forEach((order) => addOrder(orders, order));
+        showOrders();
+
+        if (finishing) {
+            finish();
+        } else {
+            listen(useful.length === 0 ? `لم يُفهم: «${said}». أعد قوله.` : '');
+        }
+    };
+
+    const listen = (notice = '') => {
         drop();
         text.textContent = '';
-        show('listening', 'تكلّم الآن');
+        finishing = false;
+        show('listening', orders.length > 0 ? 'أكمل، أو اضغط «تم»' : 'تكلّم الآن', notice);
 
         const current = new Recognition();
         let results = [];
@@ -115,12 +176,16 @@ export function initVoiceEntry() {
 
             const said = heardText(results);
 
-            if (said === '') {
-                show('stopped', 'لم يُسمع كلام', PROBLEMS[problem] ?? 'قرّب الجوال وأعد المحاولة.');
-                return;
+            if (said !== '') {
+                silences = 0;
+                use(results.length === 1 ? Array.from(results[0]).map(({ transcript }) => transcript.trim()) : [said]);
+            } else if (several && finishing) {
+                finish();
+            } else if (several && !PROBLEMS[problem] && ++silences < MOST_SILENCES) {
+                listen();
+            } else {
+                show('stopped', PROBLEMS[problem] || orders.length === 0 ? 'لم يُسمع كلام' : 'توقف الاستماع', PROBLEMS[problem] ?? (orders.length > 0 ? '' : 'قرّب الجوال وأعد المحاولة.'));
             }
-
-            use(results.length === 1 ? Array.from(results[0]).map(({ transcript }) => transcript.trim()) : [said]);
         });
 
         try {
@@ -131,21 +196,108 @@ export function initVoiceEntry() {
         }
     };
 
+    const setMode = (mode) => {
+        several = mode === 'several';
+        modes.querySelector(`[value="${mode}"]`).checked = true;
+        dialog.querySelector('[data-voice-example]').textContent = EXAMPLES[mode];
+    };
+
+    const start = () => {
+        silences = 0;
+        listen();
+    };
+
     document.querySelectorAll('[data-open-voice]').forEach((button) => {
         button.hidden = false;
         button.addEventListener('click', () => {
+            // From a window already filled in, it is for more of the same.
+            const fixed = button.dataset.openVoice;
+
+            modes.hidden = Boolean(fixed);
+            setMode(fixed || remembered());
+            orders = [];
+            showOrders();
             dialog.showModal();
-            listen();
+            start();
         });
     });
 
-    done.addEventListener('click', () => recognition?.stop());
-    again.addEventListener('click', listen);
+    modes.addEventListener('change', ({ target }) => {
+        remember(target.value);
+        setMode(target.value);
+        orders = [];
+        showOrders();
+        start();
+    });
+
+    done.addEventListener('click', () => {
+        finishing = true;
+
+        if (recognition) {
+            recognition.stop();
+        } else {
+            finish();
+        }
+    });
+
+    again.addEventListener('click', start);
+
     dialog.querySelector('[data-voice-cancel]').addEventListener('click', () => {
         drop();
         dialog.close();
     });
-    dialog.addEventListener('close', drop); // Escape, or Back on a phone
+
+    // Escape, or Back on a phone, by accident: as «تم», so the customers said so far aren't lost.
+    dialog.addEventListener('cancel', (event) => {
+        if (orders.length > 0) {
+            event.preventDefault();
+            done.click();
+        }
+    });
+
+    dialog.addEventListener('close', drop);
+}
+
+/** «كمال · 2 جوال، 1 شراب»: a look at what was understood, while going on. */
+function orderElement({ customer, lines, unknown, paid }) {
+    const item = document.createElement('li');
+    item.className = 'flex flex-wrap items-baseline gap-x-2 py-2';
+
+    const add = (content, tone) => {
+        const part = document.createElement('span');
+        part.className = tone;
+        part.textContent = content;
+        item.append(part);
+    };
+
+    add(customer || 'لمن؟', customer ? 'font-bold' : 'font-bold text-debit');
+    add(lines.length > 0 ? lines.map(({ item: one, choices, quantity }) => `${quantity} ${one ? one.name : `${choices[0].name.split(' ')[0]}؟`}`).join('، ') : 'بدون أصناف', lines.length > 0 ? 'text-sm text-ink-muted' : 'text-sm text-debit');
+
+    if (paid) {
+        add('واصل', 'text-sm font-bold text-credit');
+    }
+
+    if (unknown.length > 0) {
+        add(missedText(unknown), 'w-full text-xs font-medium text-debit');
+    }
+
+    return item;
+}
+
+function remembered() {
+    try {
+        return localStorage.getItem(MODE_KEY) === 'several' ? 'several' : 'one';
+    } catch {
+        return 'one';
+    }
+}
+
+function remember(mode) {
+    try {
+        localStorage.setItem(MODE_KEY, mode);
+    } catch {
+        // Private browsing: it just isn't remembered.
+    }
 }
 
 /** Above the filled-in window: the sentence, what wasn't understood, and the items to settle. */
@@ -155,44 +307,8 @@ function showHeard({ said, lines, unknown, paid }, addItem) {
 
     box.hidden = false;
     box.querySelector('[data-heard-text]').textContent = `«${said}»`;
-    missed.textContent = `لم يُفهم: ${unknown.map((part) => `«${part}»`).join('، ')}. راجع البنود قبل التسجيل.`;
+    missed.textContent = `${missedText(unknown)} راجع البنود قبل التسجيل.`;
     missed.hidden = unknown.length === 0;
     box.querySelector('[data-heard-paid]').hidden = !paid;
     box.querySelector('[data-heard-choices]').replaceChildren(...lines.filter(({ item }) => !item).map((line) => choiceElement(line, addItem)));
-}
-
-/** «بطارية» with two on the price list: a tap says which. */
-function choiceElement({ choices, quantity, price }, addItem) {
-    const group = document.createElement('div');
-    group.dataset.heardChoice = '';
-    group.setAttribute('role', 'group');
-
-    const question = document.createElement('p');
-    question.className = 'mb-1.5 text-sm font-bold';
-    question.textContent = quantity > 1 ? `أي صنف تقصد؟ (الكمية ${quantity})` : 'أي صنف تقصد؟';
-    group.setAttribute('aria-label', question.textContent);
-
-    const row = document.createElement('div');
-    row.className = 'flex flex-wrap gap-2';
-
-    const button = (label, tone, onClick) => {
-        const element = document.createElement('button');
-        element.type = 'button';
-        element.className = `inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold transition active:scale-[.97] ${tone}`;
-        element.textContent = label;
-        element.addEventListener('click', () => {
-            group.remove();
-            onClick?.();
-        });
-
-        return element;
-    };
-
-    row.append(
-        ...choices.map((item) => button(item.name, 'border-2 border-brand bg-white text-brand hover:bg-brand-soft', () => addItem(item, { quantity, unitPrice: price }))),
-        button('تجاهل', 'text-ink-muted hover:bg-white'),
-    );
-    group.append(question, row);
-
-    return group;
 }

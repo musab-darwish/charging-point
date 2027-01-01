@@ -69,6 +69,7 @@
         </button>
 
         @include('day.partials.voice-dialog')
+        @include('day.partials.group-dialog', ['day' => $sheet->day])
         @include('day.partials.quick-sale-dialog', ['day' => $sheet->day])
         @include('day.partials.payment-dialog', ['day' => $sheet->day])
         @include('day.partials.reverse-dialog')

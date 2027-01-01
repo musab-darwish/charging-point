@@ -1,4 +1,4 @@
-import { normalizeSearch, searchRank } from './search-text.js';
+import { CLOSE, normalizeSearch, searchRank } from './search-text.js';
 
 /**
  * Reads spoken work like «سجل 3 جوالات وشراب على كمال» into what it asks for,
@@ -96,22 +96,32 @@ export function readSpokenWork(said, items) {
         // so this one's is read again up to there.
         const { end } = readOrder([...words], catalogue);
         const { order } = readOrder(words.slice(0, end), catalogue);
-        const before = orders.at(-1);
 
-        if (before && !order.customer) {
-            // «على كمال جوالين وسجل شراب»: still his.
-            before.said += ` ${order.said}`;
-            before.lines.push(...order.lines);
-            before.unknown.push(...order.unknown);
-            before.paid ||= order.paid;
-        } else {
-            orders.push(order);
-        }
-
+        addOrder(orders, order);
         words = words.slice(end);
     }
 
     return orders;
+}
+
+/**
+ * Puts what was said next with the orders so far. It is a new one, unless it
+ * completes the last: «على كمال جوالين … وشراب», or «جوالين … على كمال» with a
+ * pause in the middle.
+ */
+export function addOrder(orders, order) {
+    const last = orders.at(-1);
+
+    if (!last || (order.customer && (last.customer || order.lines.length > 0))) {
+        orders.push(order);
+        return;
+    }
+
+    last.said += ` ${order.said}`;
+    last.customer ||= order.customer;
+    last.lines.push(...order.lines);
+    last.unknown.push(...order.unknown);
+    last.paid ||= order.paid;
 }
 
 /** Reads one customer's work, and where it ends: at the next one's, or with the words. */
@@ -298,8 +308,9 @@ function readOrder(words, catalogue) {
  */
 export function sureCustomer(customers, said) {
     const ranked = customers.map((customer) => ({ customer, rank: searchRank(customer.name, said) })).filter(({ rank }) => rank !== null);
-    const exact = ranked.filter(({ rank }) => rank === 0);
-    const found = exact.length > 0 ? exact : ranked.filter(({ rank }) => rank <= 2);
+    // The very name, then its words, then its words but for an ال («الحلاق» for حلاق): the first that anyone has.
+    const levels = [(rank) => rank === 0, (rank) => rank <= 2, (rank) => rank === CLOSE];
+    const found = levels.map((fits) => ranked.filter(({ rank }) => fits(rank))).find((some) => some.length > 0) ?? [];
 
     return said && found.length === 1 ? found[0].customer : null;
 }

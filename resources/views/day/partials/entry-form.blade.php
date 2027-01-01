@@ -15,7 +15,7 @@
 {{-- A register in a dialog: full screen on a phone, a large window on a laptop.
      Customer and items on one side, the receipt on the other. --}}
 <dialog id="work-entry" data-work-entry aria-label="تسجيل شغل"
-    data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'one_time_name', 'one_time_phone', 'items', 'items.*', 'date', 'socket_id', 'device_note']) && old('date') ? 'true' : 'false' }}"
+    data-open-on-load="{{ $errors->hasAny(['customer_id', 'new_customer_name', 'one_time_name', 'one_time_phone', 'items', 'items.*', 'date', 'socket_id', 'device_note']) && old('date') && ! old('orders') ? 'true' : 'false' }}"
     class="m-0 h-dvh max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45 lg:m-auto lg:h-[min(100dvh-3rem,54rem)] lg:w-[min(100%-3rem,78rem)]">
     <form method="POST" action="{{ route('work.store') }}" data-submit-lock data-stay data-work-form data-old='{{ json_encode($oldState) }}'
         class="group/entry flex h-full flex-col overflow-hidden bg-sheet max-lg:animate-sheet-up lg:animate-drop lg:rounded-3xl lg:border lg:border-rule lg:bg-white lg:shadow-2xl lg:shadow-ink/25">
@@ -46,7 +46,7 @@
                 <div data-heard hidden class="flex flex-col gap-3 rounded-xl border border-rule bg-paper/60 p-3">
                     <div class="flex items-center gap-3">
                         <p class="min-w-0 flex-1"><span class="block text-xs font-bold text-ink-muted">ما سُمع</span> <span data-heard-text class="font-bold"></span></p>
-                        <button type="button" data-open-voice class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-rule-strong bg-white px-3 text-sm font-bold transition hover:bg-paper active:scale-[.97]">
+                        <button type="button" data-open-voice="one" class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-rule-strong bg-white px-3 text-sm font-bold transition hover:bg-paper active:scale-[.97]">
                             <x-mic-icon class="size-5" />
                             إعادة
                         </button>

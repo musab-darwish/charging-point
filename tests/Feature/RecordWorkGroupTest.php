@@ -134,3 +134,13 @@ test('on an earlier day it is recorded on that day', function () {
     expect($this->kamal->transactions()->first()->occurred_at->isSameDay($day))->toBeTrue();
     sendGroup([orderOf(['customer_id' => $this->kamal->id], $this->phone)], ['date' => now()->addDay()->format('Y-m-d')])->assertSessionHasErrors('date');
 });
+
+test('refused by the server, the cards come back as they were sent', function () {
+    $this->actingAs($this->user)->from('/')->followingRedirects()->post('/work/group', [
+        'date' => now()->format('Y-m-d'), 'form_token' => (string) Str::uuid(),
+        'orders' => [orderOf(['customer_id' => $this->kamal->id], $this->phone, 2), orderOf(['new_customer_name' => 'حمزة'], $this->drink, paid: true)],
+    ])
+        ->assertSee('يوجد زبون باسم «حمزة»')
+        ->assertSee(e('"customer":{"id":'.$this->kamal->id), false)
+        ->assertSee('data-open-on-load="false"', false);
+});
