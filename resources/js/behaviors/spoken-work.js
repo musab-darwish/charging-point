@@ -3,8 +3,10 @@ import { CLOSE, normalizeSearch, searchRank } from './search-text.js';
 /**
  * Reads spoken work like «سجل 3 جوالات وشراب على كمال» into what it asks for,
  * by plain rules: numbers, the price list's own names, and whose account. One
- * breath may hold the work of several customers («على كمال جوالين وعلى حمزة شراب»). It never guesses: what could be two items comes back as choices, and
- * what it didn't understand comes back in `unknown` for the user to see.
+ * breath may hold the work of several customers («على كمال جوالين وعلى حمزة
+ * شراب»). Something not on the price list is taken when its price is said with
+ * it («طحن سكر على كمال 5 شيكل»). It never guesses: what could be two items
+ * comes back as choices, and what it didn't understand in `unknown`, to be seen.
  * tests/Fixtures/spoken-work.json holds the sentences it must understand.
  */
 
@@ -13,6 +15,18 @@ const FILLER = /^(و|(نزل|زيد|قيد)(لي|ي|ت)?|لي|له|لو|سمحت
 
 /** Asks for something new: after one customer's work, it begins the next one's. */
 const VERB = /^(ا|ن|ب)?(سجل|ضيف|ضف|حط|كتب)(لي|ي|ت|و)?$/;
+
+/** «كمال جاب جوالين», «أم خالد جابت شراب», «جاب حمزة باور»: says whose it is without «على». */
+const BROUGHT = /^((جاب|ترك)(ت|و|وا)?(لي|لنا)?|جايب(ه|ين)?|عنده|عندها)$/;
+
+/** The longest name looked for before «جاب», in words. */
+const LONGEST_NAME = 6;
+
+/** Names that begin with a و of their own; before any other it is «and». */
+const AND_NAMES = ['وليد', 'وائل', 'واءل', 'وايل', 'وسام', 'وسيم', 'وجدي', 'وجيه', 'وحيد', 'وديع', 'وداد', 'ورد', 'ورده', 'وصفي', 'وضاح', 'وعد', 'وفاء', 'وفا', 'وفيق', 'وهبه', 'وهيب', 'واصف', 'واصل'];
+
+/** Things that begin with a و of their own. */
+const AND_THINGS = ['ورق', 'ورقه', 'وصله', 'وصلات', 'وجبه', 'وجبات', 'وايت', 'واير'];
 
 /** What comes before the customer's name. */
 const ON = ['علي', 'ع', 'عند', 'باسم'];
@@ -32,7 +46,7 @@ const SAME_NOUN = [
 
 const SAME_WORD = [
     ['بدون', 'بلا'],
-    ['شاحن', 'شواحن'],
+    ['شاحن', 'شواحن', 'الشاحن', 'شاحنه', 'شاحنها'],
     ['صغير', 'صغيره', 'صغار', 'زغيره', 'زغار'],
     ['كبير', 'كبيره', 'كبار'],
     ['وسط', 'متوسط', 'متوسطه'],
@@ -42,7 +56,7 @@ const SAME_WORD = [
 const JOINED = [
     [/^(و?)(باور|بور)$/, /^(بانك|بنك)/, null],
     [/^(و?)لاب$/, /^توب/, null],
-    [/^(و?)من$/, /^غير$/, 'بدون'],
+    [/^(و?)من$/, /^(غير|دون)$/, 'بدون'],
 ];
 
 const NUMBERS = new Map(
@@ -84,7 +98,8 @@ const NUMBERS = new Map(
  * @returns {{
  *   said: string, customer: string, paid: boolean, unknown: string[],
  *   lines: {item: object|null, choices: object[], quantity: number, price: number|null}[],
- * }[]} one for each customer, in order; a line has either its item, or the choices it could be
+ * }[]} one for each customer, in order; a line has either its item (without an id when it is not
+ *   on the price list), or the choices it could be
  */
 export function readSpokenWork(said, items) {
     const catalogue = items.map(describeItem);
@@ -139,6 +154,16 @@ function readOrder(words, catalogue) {
     let afterName = null;
     let end = null;
 
+    /** Where the «على» of the name is, and where the name ends. */
+    let nameAt = null;
+    let nameTo = null;
+
+    /** Where the last item was said, while nothing else can be its price. */
+    let lastLine = null;
+
+    /** Right after a «جاب». */
+    let afterBrought = null;
+
     const word = (index) => words[index]?.word ?? '';
     const raw = (from, to) => words.slice(from, to).map((part) => part.raw).join(' ');
 
@@ -155,8 +180,16 @@ function readOrder(words, catalogue) {
         i = to;
     };
 
-    const isOn = (index) => withoutAnd(word(index)).some((part) => ON.includes(part)) && index + 1 < words.length;
     const isVerb = (index) => withoutAnd(word(index)).some((part) => VERB.test(part));
+    const isPaid = (index) => withoutAnd(word(index)).some((part) => PAID.includes(part));
+    const isFiller = (index) => withoutAnd(word(index)).some((part) => FILLER.test(part));
+    const isBrought = (index) => withoutAnd(word(index)).some((part) => BROUGHT.test(part));
+
+    /** «علي حسن جاب جوال»: written like «على», but his name; not after «سجل», or items waiting for an owner. */
+    const isNamedLikeOn = (index) =>
+        withoutAnd(word(index)).some((part) => ['علي', 'باسم'].includes(part)) && !isVerb(index - 1) && (name.length > 0 || lines.length === 0) && nameEnd(index) !== null;
+
+    const isOn = (index) => withoutAnd(word(index)).some((part) => ON.includes(part)) && index + 1 < words.length && !isNamedLikeOn(index);
 
     /** «على الحساب» is how it is paid, not who owes it. */
     const isOnAccount = (index) => ON.includes(word(index)) && ['الحساب', 'حسابه', 'حسابها'].includes(word(index + 1));
@@ -167,7 +200,7 @@ function readOrder(words, catalogue) {
      */
     const readLine = (index, { inName = false } = {}) => {
         for (const first of withoutAnd(word(index))) {
-            const headless = !inName && (lines.length === 0 || first !== word(index) || word(index - 1) === 'و');
+            const headless = !inName && (unknown.at(-1)?.to !== index || first !== word(index)) && (lines.length === 0 || first !== word(index) || word(index - 1) === 'و');
             const number = readNumber(words, index, first);
             const quantity = number && Number.isInteger(number.value) && number.value > 0 ? number.value : null;
             const at = quantity ? number.next : index;
@@ -181,6 +214,81 @@ function readOrder(words, catalogue) {
         return null;
     };
 
+    /** Where «جاب» is, when the words from `index` up to it are a name; or null. */
+    const nameEnd = (index) => {
+        let at = index + 1;
+
+        while (at < words.length && at - index <= LONGEST_NAME && !isBrought(at)) {
+            at++;
+        }
+
+        // «… وجاب شراب»: the same customer, who brought more.
+        if (at - index > LONGEST_NAME || !BROUGHT.test(word(at))) {
+            return null;
+        }
+
+        for (let i = index + 1; i < at; i++) {
+            const item = !['ابو', 'ام'].includes(word(i - 1)) && readLine(i, { inName: true });
+
+            if (isVerb(i) || readPrice(words, i) || (isPaid(i) && i + 1 < at) || (item && item.next < at)) {
+                return null;
+            }
+        }
+
+        const item = readLine(index);
+
+        // «مي جابت شراب»: an item's name, and hers. Right after «جاب» it is what he brought.
+        return !item || (item.next === at && index !== afterBrought && readLine(at + 1)) ? at : null;
+    };
+
+    /** «باور على كمال شراب على حمزة»: items with «على» after them are the next one's. */
+    const isWorkForNext = (index) => {
+        let line = readLine(index, { inName: true });
+
+        for (let next = line; next; next = readLine(next.next, { inName: true })) {
+            line = next;
+        }
+
+        return Boolean(line) && isOn(line.next);
+    };
+
+    /** «طحن سكر»: said with a price, so it is work that is not on the price list. Null when it begins with a number. */
+    const freeItem = (from, to) => {
+        if (readNumber(words, from)) {
+            return null;
+        }
+
+        const and = /^و../.test(word(from)) && !AND_THINGS.includes(word(from));
+        const said = raw(from, to);
+
+        return { id: null, name: and ? said.slice(1) : said, price: null };
+    };
+
+    /**
+     * Gives a price to what was said in words of its own up to `index`, if that
+     * is what is there: «طحن سكر», or «طحن قهوة» with an item's name in it.
+     */
+    const priceFree = (index, value) => {
+        const before = unknown.at(-1);
+        const withItem = before && lastLine?.to === index && lastLine.from === before.to && !word(lastLine.from).startsWith('و') && lines.at(-1).quantity === 1;
+        const item = before && (before.to === index || withItem) ? freeItem(before.from, index) : null;
+
+        // «بطارية وطحن سكر على كمال بخمسة»: it may be the battery's.
+        if (!item || (index === nameAt && lines.some((line) => line.price === null && line.item?.price === null && !withItem))) {
+            return false;
+        }
+
+        if (withItem) {
+            lines.pop();
+        }
+
+        unknown.pop();
+        lines.push({ item, choices: [], quantity: 1, price: value });
+        lastLine = null;
+
+        return true;
+    };
+
     const readName = () => {
         workFirst = lines.length > 0;
 
@@ -191,19 +299,20 @@ function readOrder(words, catalogue) {
         while (i < words.length) {
             const startsWithAnd = word(i).startsWith('و');
             // «على كمال بدون شاحن»: about the phone, and it changes the price, so it must not pass as his name.
-            const ended = name.length > 0 && (sameWord(word(i), 'بدون') || withoutAnd(word(i)).some((part) => PAID.includes(part)) || isOnAccount(i) || readPrice(words, i));
+            const ended = name.length > 0 && (sameWord(word(i), 'بدون') || isPaid(i) || isBrought(i) || isOnAccount(i) || readPrice(words, i));
 
             // Once there is work, only «و» can bring more of it: a name may have any word in it.
             const more = startsWithAnd || lines.length === 0;
             const at = word(i) === 'و' ? i + 1 : i;
 
-            const next = name.length > 0 && (isVerb(at) || (startsWithAnd && isOn(at)));
+            const next = name.length > 0 && (isVerb(at) || (startsWithAnd && isOn(at)) || isWorkForNext(at));
 
             if (ended || next || (name.length > 0 && more && readLine(at, { inName: true }))) {
                 return;
             }
 
             name.push(words[i++].raw);
+            nameTo = i;
         }
     };
 
@@ -216,11 +325,12 @@ function readOrder(words, catalogue) {
         if (isOn(i)) {
             if (name.length > 0) {
                 // «جوال على كمال وشراب على حمزة»: said that way round, the شراب is حمزة's.
-                end = afterName ?? i;
+                // «وعلى حمزة» begins there, whatever came before it.
+                end = word(i).startsWith('و') ? i : (afterName ?? i);
                 continue;
             }
 
-            i++;
+            nameAt = i++;
             readName();
             continue;
         }
@@ -235,6 +345,50 @@ function readOrder(words, catalogue) {
             continue;
         }
 
+        if (isBrought(i)) {
+            let next = i + 1;
+
+            while (next < words.length && isFiller(next)) {
+                next++;
+            }
+
+            const more = next === words.length || readLine(next) || isOn(next) || isPaid(next) || readPrice(words, next) || (name.length > 0 && lines.length === 0);
+
+            if (!more && name.length > 0) {
+                // «كمال جاب باور، جاب حمزة شراب»
+                end = i;
+                continue;
+            }
+
+            i = next;
+            afterBrought = i;
+
+            if (!more) {
+                // «جاب حمزة شراب»
+                readName();
+            }
+
+            continue;
+        }
+
+        // «كمال جاب …». «زيد» is «add» and a name; «واصل» is paid and, right before «جاب», a name.
+        const free = !readPrice(words, i) && (!isFiller(i) || withoutAnd(word(i)).includes('زيد'));
+        const brought = free ? nameEnd(i) : null;
+
+        if (brought !== null && (!isPaid(i) || brought === i + 1)) {
+            if (name.length > 0 || lines.length > 0) {
+                end = i;
+                continue;
+            }
+
+            const and = word(i).startsWith('و') && word(i).length > 2 && !AND_NAMES.includes(word(i));
+
+            name.push(and ? words[i].raw.slice(1) : words[i].raw, ...words.slice(i + 1, brought).map((part) => part.raw));
+            i = brought + 1;
+            afterBrought = i;
+            continue;
+        }
+
         const line = readLine(i);
 
         if (line) {
@@ -242,7 +396,9 @@ function readOrder(words, catalogue) {
                 afterName ??= i;
             }
 
+            const from = i;
             i = line.next;
+            lastLine = { from, to: i };
             const own = readPrice(words, i);
 
             if (own && line.quantity === 1) {
@@ -251,18 +407,38 @@ function readOrder(words, catalogue) {
             }
 
             lines.push({ item: line.item, choices: line.choices, quantity: line.quantity, price: line.price ?? null });
+
+            if (own && line.price) {
+                // «طحن قهوة بخمسة»: one thing, not a قهوة.
+                priceFree(lastLine.to, own.value);
+                lastLine = null;
+            }
+
             continue;
         }
 
         const cost = readPrice(words, i);
 
         if (cost) {
+            const ofName = name.length > 0 && nameAt !== null && i === nameTo;
+
+            if (priceFree(ofName ? nameAt : i, cost.value)) {
+                // «طحن سكر على كمال 5 شيكل وكشاف …»: what comes now may be the next one's.
+                workFirst ||= ofName;
+                i = cost.next;
+                continue;
+            }
+
+            if (price) {
+                unknown.push(price);
+            }
+
             price = { value: cost.value, from: i, to: cost.next };
             i = cost.next;
             continue;
         }
 
-        if (withoutAnd(word(i)).some((part) => PAID.includes(part))) {
+        if (isPaid(i)) {
             paid = true;
             i++;
             continue;
@@ -270,14 +446,19 @@ function readOrder(words, catalogue) {
 
         const to = nameAfterTo(words[i]);
 
-        if (FILLER.test(word(i))) {
+        if (isFiller(i)) {
             i++;
         } else if (to && name.length > 0) {
-            end = afterName ?? i;
+            end = word(i).startsWith('و') ? i : (afterName ?? i);
         } else if (to) {
+            nameAt = i;
             words[i] = to;
             readName();
         } else {
+            if (name.length > 0 && workFirst && lines.at(-1)?.item?.id === null) {
+                afterName ??= i;
+            }
+
             miss(i, i + 1);
         }
     }
@@ -326,6 +507,9 @@ export function heardText(results) {
         .trim();
 }
 
+/** «جاب جوالين», said after a pause: the name came before it. */
+export const startsWithBrought = (said) => BROUGHT.test(splitWords(said)[0]?.word ?? '');
+
 /** The reading with most sense in it, of the sentences it may have been; the likeliest first. */
 export function bestReading(sentences, items) {
     const sense = ({ orders }) => orders.reduce((sum, { lines, customer, unknown }) => sum + (lines.length > 0 ? 2 : -1) + (customer ? 2 : -1) - unknown.length, 0);
@@ -337,7 +521,8 @@ export function bestReading(sentences, items) {
 
 /** Each word as it was said (for names) and as it is compared. */
 function splitWords(said) {
-    const parts = (String(said ?? '').match(/[\d٠-٩]+[.,٫][\d٠-٩]+|[\d٠-٩]+(?=[ء-ي])|[\p{L}\p{M}\p{N}ـ]+/gu) ?? [])
+    const text = String(said ?? '').replace(/₪\s*([\d٠-٩.,٫]+)|₪/g, (sign, amount) => (amount ? `${amount} شيكل` : ' شيكل'));
+    const parts = (text.match(/[\d٠-٩]+[.,٫][\d٠-٩]+|[\d٠-٩]+(?=[ء-ي])|[\p{L}\p{M}\p{N}ـ]+/gu) ?? [])
         .map((raw) => ({ raw, word: /[.,٫]/.test(raw) ? latin(raw).replace(/[,٫]/, '.') : normalizeSearch(raw) }))
         .filter(({ word }) => word !== '');
 

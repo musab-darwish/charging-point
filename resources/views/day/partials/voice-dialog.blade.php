@@ -1,4 +1,4 @@
-{{-- Listening to «سجل 3 جوالات على أبو سامي» (resources/js/behaviors/voice-entry.js).
+{{-- Listening to «أبو سامي جاب 3 جوالات» (resources/js/behaviors/voice-entry.js).
      For one customer it fills in the recording window; for several it goes on listening and
      gathers them, then opens the group window. Nothing is recorded until a button there is pressed. --}}
 <dialog data-voice aria-labelledby="voice-title"

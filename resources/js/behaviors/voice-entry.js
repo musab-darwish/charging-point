@@ -1,5 +1,5 @@
 import { choiceElement, missedText } from './item-choice';
-import { addOrder, bestReading, heardText } from './spoken-work';
+import { addOrder, bestReading, heardText, startsWithBrought } from './spoken-work';
 import { fillEntry } from './work-entry';
 import { openGroup } from './work-group';
 
@@ -15,8 +15,8 @@ const MOST_SILENCES = 3;
 const MODE_KEY = 'voice-mode';
 
 const EXAMPLES = {
-    one: 'مثل: سجل 3 جوالات على أبو سامي',
-    several: 'مثل: على أبو سامي جوالين، وعلى حمزة شراب',
+    one: 'مثل: أبو سامي جاب 3 جوالات',
+    several: 'مثل: أبو سامي جاب جوالين، وحمزة جاب شراب',
 };
 
 const PROBLEMS = {
@@ -56,6 +56,7 @@ export function initVoiceEntry() {
     let several = false;
     let orders = []; // Gathered so far, for several customers
     let silences = 0;
+    let unclear = ''; // Said last and not understood: a name, perhaps, with «جاب …» to come
     let finishing = false;
 
     const show = (state, heading, problem = '') => {
@@ -113,12 +114,12 @@ export function initVoiceEntry() {
 
     /** What a pause in the talking left us with. */
     const use = (sentences) => {
-        const { said, orders: found } = bestReading(sentences, items);
+        const { said, orders: found } = bestReading(sentences.map((sentence) => (unclear && startsWithBrought(sentence) ? `${unclear} ${sentence}` : sentence)), items);
         const useful = found.filter(({ lines, customer, paid }) => lines.length > 0 || customer || (paid && orders.length > 0));
 
         if (!several) {
             if (useful.length === 0) {
-                show('stopped', 'لم يُفهم الكلام', 'لم يُعثر على صنف ولا على اسم زبون. اذكر الأصناف ثم «على» واسم الزبون.');
+                show('stopped', 'لم يُفهم الكلام', 'لم يُعثر على صنف ولا على اسم زبون. قل مثلاً: أبو سامي جاب جوالين.');
             } else {
                 openWith(useful, said);
             }
@@ -126,6 +127,7 @@ export function initVoiceEntry() {
             return;
         }
 
+        unclear = useful.length === 0 ? said : '';
         useful.forEach((order) => addOrder(orders, order));
         showOrders();
 
@@ -204,6 +206,7 @@ export function initVoiceEntry() {
 
     const start = () => {
         silences = 0;
+        unclear = '';
         listen();
     };
 

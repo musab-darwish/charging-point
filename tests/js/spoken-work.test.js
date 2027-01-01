@@ -32,6 +32,9 @@ test('an item called by its full name wins over a shorter one', () => {
     const read = (said) => readSpokenWork(said, list)[0].lines.map(written);
 
     assert.deepEqual(read('جوال مع شاحن على حمزة'), ['1 جوال مع شاحن']);
+    assert.deepEqual(read('حمزة جاب جوال من غير شاحن'), ['1 جوال بدون شاحن']);
+    assert.deepEqual(read('حمزة جاب جوالين من دون الشاحن'), ['2 جوال بدون شاحن']);
+    assert.deepEqual(read('حمزة جاب جوال مع شاحنه'), ['1 جوال مع شاحن']);
     assert.deepEqual(read('جوال على حمزة'), ['1 جوال مع شاحن | جوال بدون شاحن']);
 });
 
@@ -74,5 +77,6 @@ test('a pause in the middle of an order does not cut it in two', () => {
 
     assert.deepEqual(heard('على كمال', 'جوالين', 'وشراب', 'على حمزة شراب'), ['كمال: 2 جوال + 1 شراب', 'حمزة: 1 شراب']);
     assert.deepEqual(heard('سجل جوالين', 'على كمال', 'واصل'), ['كمال: 2 جوال، واصل']);
+    assert.deepEqual(heard('كمال جاب جوال', 'وشراب', 'وحمزة جاب', 'باور'), ['كمال: 1 جوال + 1 شراب', 'حمزة: 1 بوربانك']);
     assert.deepEqual(heard('على كمال جوال', 'وجوالين على حمزة'), ['كمال: 1 جوال', 'حمزة: 2 جوال']);
 });

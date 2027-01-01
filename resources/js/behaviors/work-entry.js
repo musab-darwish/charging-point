@@ -359,6 +359,12 @@ export function createCart(panel, form, onChange, name = 'items') {
     };
 
     const addItem = (item, { quantity = 1, unitPrice = null } = {}) => {
+        // Not on the price list («طحن سكر»): a line of its own.
+        if (!item.id) {
+            addLine({ description: item.name, quantity, unitPrice });
+            return;
+        }
+
         // Tapping the same item again raises its quantity.
         const existing = [...list.querySelectorAll('[data-line]')].find(
             (line) => line.dataset.itemId === String(item.id),
