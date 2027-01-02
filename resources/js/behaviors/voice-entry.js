@@ -12,6 +12,9 @@ const ALTERNATIVES = 5;
 /** Nothing heard this many times in a row: whoever was talking has left. */
 const MOST_SILENCES = 3;
 
+/** The names are asked for when the mic opens, so they are nearly always there first. */
+const NAMES_WAIT_MS = 2000;
+
 const MODE_KEY = 'voice-mode';
 
 const EXAMPLES = {
@@ -52,7 +55,10 @@ export function initVoiceEntry() {
     const items = [...document.querySelectorAll('[data-work-form] [data-add-item]')].map((button) => JSON.parse(button.dataset.addItem));
 
     let recognition = null;
+    let names = [];
+    let namesComing = null;
     let language = 0;
+    let latest = null; // The sentence being read
     let several = false;
     let orders = []; // Gathered so far, for several customers
     let silences = 0;
@@ -77,6 +83,7 @@ export function initVoiceEntry() {
 
     /** Whatever the recognition still has to say is no longer wanted. */
     const drop = () => {
+        latest = null;
         const dropped = recognition;
         recognition = null;
         dropped?.abort();
@@ -112,9 +119,30 @@ export function initVoiceEntry() {
         }
     };
 
+    /** The customers' names, as they are now; without them (no connection) the last ones, or «على» and «جاب» alone. */
+    const fetchNames = async () => {
+        try {
+            const response = await fetch(dialog.dataset.namesUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(NAMES_WAIT_MS) });
+
+            names = response.ok ? await response.json() : names;
+        } catch {
+            // As said above.
+        }
+    };
+
     /** What a pause in the talking left us with. */
-    const use = (sentences) => {
-        const { said, orders: found } = bestReading(sentences.map((sentence) => (unclear && startsWithBrought(sentence) ? `${unclear} ${sentence}` : sentence)), items);
+    const use = async (sentences) => {
+        const turn = (latest = {});
+        await namesComing;
+
+        // Cancelled, or started again, while waiting.
+        if (turn !== latest || !dialog.open) {
+            return;
+        }
+
+        latest = null;
+
+        const { said, orders: found } = bestReading(sentences.map((sentence) => (unclear && startsWithBrought(sentence) ? `${unclear} ${sentence}` : sentence)), items, names);
         const useful = found.filter(({ lines, customer, paid }) => lines.length > 0 || customer || (paid && orders.length > 0));
 
         if (!several) {
@@ -220,6 +248,7 @@ export function initVoiceEntry() {
             setMode(fixed || remembered());
             orders = [];
             showOrders();
+            namesComing = fetchNames();
             dialog.showModal();
             start();
         });
@@ -238,7 +267,8 @@ export function initVoiceEntry() {
 
         if (recognition) {
             recognition.stop();
-        } else {
+        } else if (!latest) {
+            // Otherwise the last sentence is still being read, and that ends it.
             finish();
         }
     });

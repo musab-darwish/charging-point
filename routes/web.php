@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordConfirmationController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerMergeController;
+use App\Http\Controllers\CustomerNamesController;
 use App\Http\Controllers\CustomerSearchController;
 use App\Http\Controllers\DayController;
 use App\Http\Controllers\DebtorController;
@@ -75,6 +76,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/fingerprint', [PasskeyController::class, 'index'])->middleware('password.confirm')->name('passkeys.index');
 
     Route::get('/customers/search', CustomerSearchController::class)->name('customers.search');
+    Route::get('/customers/names', CustomerNamesController::class)->name('customers.names');
     Route::get('/customers/{customer}/message', AccountMessageController::class)->name('customers.message');
     Route::patch('/customers/{customer}/permanent', [CustomerController::class, 'makePermanent'])->name('customers.make-permanent');
 

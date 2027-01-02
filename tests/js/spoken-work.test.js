@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { addOrder, bestReading, heardText, readSpokenWork, sureCustomer } from '../../resources/js/behaviors/spoken-work.js';
 
-const { items: names, cases, several } = JSON.parse(readFileSync(new URL('../Fixtures/spoken-work.json', import.meta.url), 'utf8'));
+const { items: names, cases, several, names: customers, named } = JSON.parse(readFileSync(new URL('../Fixtures/spoken-work.json', import.meta.url), 'utf8'));
 const items = names.map((name, index) => ({ id: index + 1, name, price: '1.00' }));
 
 /** «2 جوال», with @ before a price that was said, and | between items it could be. */
@@ -18,9 +18,9 @@ for (const { said, lines, customer, paid = false, unknown = [] } of cases) {
     });
 }
 
-for (const { said, orders } of several) {
-    test(`«${said}», for several customers`, () => {
-        const read = readSpokenWork(said, items).map(({ customer, lines, unknown, paid }) =>
+for (const { said, orders, known = [] } of [...several, ...named.map((one) => ({ ...one, known: customers }))]) {
+    test(`«${said}», for ${known.length > 0 ? 'customers it knows' : 'several customers'}`, () => {
+        const read = readSpokenWork(said, items, known).map(({ customer, lines, unknown, paid }) =>
             [`${customer}:`, lines.map(written).join(' + '), ...unknown.map((part) => `(${part})`)].filter(Boolean).join(' ') + (paid ? '، واصل' : ''));
 
         assert.deepEqual(read, orders);
@@ -65,6 +65,18 @@ test('the heard text is the sentence once, however the phone sends it', () => {
 test('of the sentences it may have been, the one that makes sense is used', () => {
     assert.equal(bestReading(['سجل جمال على حمزة', 'سجل جوال على حمزة'], items).said, 'سجل جوال على حمزة');
     assert.equal(bestReading(['جوال على حمزة', 'جوالين على حمزة'], items).said, 'جوال على حمزة');
+});
+
+test('of two names that sound the same, the one who is a customer is used', () => {
+    assert.equal(bestReading(['باور على أبو سامي عوضة', 'باور على أبو سامي عودة'], items, customers).said, 'باور على أبو سامي عودة');
+    assert.equal(bestReading(['باور على سعيد', 'باور على سعد'], items, customers).said, 'باور على سعيد');
+});
+
+test('work that lost its name is not put on the customer before', () => {
+    const orders = [];
+    ['كمال جاب جوال', 'عبير باور', 'راديو وشراب ومسجل'].forEach((part) => readSpokenWork(part, items).forEach((order) => addOrder(orders, order)));
+
+    assert.deepEqual(orders.map(({ customer, lines }) => `${customer}: ${lines.map(written)}`), ['كمال: 1 جوال', 'عبير: 1 بوربانك', ': 1 شراب']);
 });
 
 test('a pause in the middle of an order does not cut it in two', () => {

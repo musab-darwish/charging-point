@@ -45,3 +45,14 @@ test('searching the customer list finds one-time customers too', function () {
     $this->get('/customers')->assertDontSee('صاحب الآيفون');
     $this->get('/customers?q=ايفون')->assertSee('صاحب الآيفون');
 });
+
+test('the names for the voice reading are those work can be recorded for, and only names', function () {
+    Customer::factory()->create(['name' => 'كمال', 'phone' => '970599123456']);
+    Customer::factory()->create(['name' => 'زبون قديم', 'is_one_time' => true]);
+
+    $this->actingAs(User::factory()->create())->getJson('/customers/names')
+        ->assertOk()->assertExactJson([Customer::walkIn()->name, 'كمال']);
+
+    auth()->logout();
+    $this->get('/customers/names')->assertRedirect('/login');
+});

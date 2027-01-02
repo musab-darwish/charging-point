@@ -1,7 +1,7 @@
 {{-- Listening to «أبو سامي جاب 3 جوالات» (resources/js/behaviors/voice-entry.js).
      For one customer it fills in the recording window; for several it goes on listening and
      gathers them, then opens the group window. Nothing is recorded until a button there is pressed. --}}
-<dialog data-voice aria-labelledby="voice-title"
+<dialog data-voice data-names-url="{{ route('customers.names') }}" aria-labelledby="voice-title"
     class="group/voice m-auto w-[min(100%-2rem,30rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/45 max-lg:mb-4">
     <div class="flex max-h-[calc(100dvh-2rem)] animate-drop flex-col overflow-hidden rounded-3xl border border-rule bg-white shadow-2xl shadow-ink/25">
         <fieldset data-voice-modes class="m-5 mb-0 grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-paper p-1">

@@ -83,6 +83,7 @@
                 <div>
                     @include('partials.customer-picker', ['pickerId' => 'order-__order__', 'walkIn' => $walkIn, 'next' => '[data-none]'])
                     <p data-order-who hidden class="mt-1.5 text-sm font-medium text-debit">اضغط على الاسم واختر صاحبه، أو أضفه زبوناً جديداً.</p>
+                    <div data-order-perhaps role="group" aria-label="هل تقصد؟" hidden class="mt-2 flex flex-wrap items-center gap-2"></div>
                 </div>
 
                 <div data-order-choices class="space-y-3 rounded-xl bg-paper/60 p-3 empty:hidden"></div>

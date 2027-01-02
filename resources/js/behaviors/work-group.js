@@ -7,6 +7,9 @@ import { createCart } from './work-entry';
 
 const MOST = 20;
 
+/** Names offered when it isn't sure who was meant. */
+const MOST_PERHAPS = 4;
+
 /** Add orders (see spoken-work.js) to the group window and open it. Null on pages without it. */
 export let openGroup = null;
 
@@ -91,6 +94,7 @@ export function initWorkGroup() {
             part('order-total').textContent = part('cart-total').textContent;
             part('order-items').textContent = itemsText(cart.lines(), card.pending());
             part('order-who').hidden = Boolean(chosen);
+            part('order-perhaps').hidden = Boolean(chosen) || part('order-perhaps').children.length === 0;
             pickerRoot.dataset.missing = String(!chosen);
             say();
             update();
@@ -117,6 +121,22 @@ export function initWorkGroup() {
                 element.toggleAttribute('data-open', open);
                 part('order-body').hidden = !open;
                 part('order-toggle').setAttribute('aria-expanded', String(open));
+            },
+            /** «هل تقصد؟»: a tap on who was meant, instead of looking for them. */
+            offer: (customers) => {
+                part('order-perhaps').replaceChildren(
+                    'هل تقصد؟',
+                    ...customers.slice(0, MOST_PERHAPS).map((customer) => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'inline-flex min-h-11 max-w-full items-center rounded-lg border-2 border-brand bg-white px-3 text-start text-sm font-bold text-brand transition hover:bg-brand-soft active:scale-[.97]';
+                        button.textContent = customer.name;
+                        button.addEventListener('click', () => picker.choose(customer));
+
+                        return button;
+                    }),
+                );
+                part('order-perhaps').hidden = customers.length === 0 || Boolean(picker.chosen());
             },
             /** Something in it to settle, or to look at. */
             unsettled: () => findProblem([card]) !== null || heard.length > 0,
@@ -186,7 +206,7 @@ export function initWorkGroup() {
         });
 
         say();
-        await Promise.all(added.map(({ card, order }) => card.picker.find(order.customer)));
+        await Promise.all(added.map(async ({ card, order }) => card.offer(await card.picker.find(order.customer))));
         added.forEach(({ card }) => card.show(card.unsettled()));
 
         return () => {

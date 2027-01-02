@@ -146,12 +146,15 @@ export function createCustomerPicker(form, onChange) {
         input.focus();
     };
 
-    /** A name that was said: chosen when it is surely one customer, otherwise left in the box to pick from. */
+    /**
+     * A name that was said: chosen when it is surely one customer, otherwise
+     * left in the box to pick from. Returns who it may be, when it isn't sure.
+     */
     const find = async (said) => {
         reset(said);
 
         if (!said) {
-            return;
+            return [];
         }
 
         const url = new URL(root.dataset.searchUrl, window.location.origin);
@@ -159,14 +162,19 @@ export function createCustomerPicker(form, onChange) {
 
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(FIND_WAIT_MS) });
-            const sure = sureCustomer([...(await response.json()), ...(walkIn ? [walkIn] : [])], said);
+            const found = await response.json();
+            const sure = sureCustomer([...found, ...(walkIn ? [walkIn] : [])], said);
 
-            if (sure) {
-                choose(sure);
+            if (!sure) {
+                return found;
             }
+
+            choose(sure);
         } catch {
             // No connection: the name stays in the box.
         }
+
+        return [];
     };
 
     input.addEventListener('focus', search);
